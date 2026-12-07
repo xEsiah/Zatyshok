@@ -21,6 +21,19 @@
 | Reset mdp | code 6 car. envoyé par email, expiration 1 h, effacé après usage |
 | Changer d'email | notification envoyée à la **nouvelle** adresse (`/user/update-info`) |
 | Double compte admin | `users.is_admin` (colonnes dédiée, `role` reste le thème visuel) |
+| Comptes Google | sans mot de passe (`users.password` NULL, login refusé par ce biais) ; toujours soumis à l'approbation ; `users.email` UNIQUE (liaison par email vérifié au callback, jamais de doublon) |
+
+### Intégrations tierces (Google / Apple)
+
+| Mesure | Détail |
+| --- | --- |
+| Secret OAuth Google | côté serveur uniquement (échange du code dans `routes/google.ts`, jamais dans Electron) |
+| États OAuth | `oauth_states` : aléatoire, usage unique, expiration 10 min |
+| ID token | vérifié via `tokeninfo` Google (issuer + audience) avant liaison/création de compte |
+| Refresh tokens Google | stockés en base (`users.google_refresh_token`), jamais dans electron-store ; révocation à la déconnexion |
+| Webhook Google | `POST /google/notifications` sans app-token : validé par `X-Goog-Channel-ID` (aléatoire par utilisateur) |
+| Mot de passe spécifique Apple | jamais le mot de passe réel ; **chiffré au repos** en AES-256-GCM (clé dérivée de `APPLE_ENC_KEY`, IV aléatoire), déchiffré uniquement en mémoire au moment des appels CalDAV |
+| Parser iCal | entrées générées par nos soins uniquement ; contenu distant traité comme donnée (jamais exécuté), échappement des champs texte |
 
 ### Limitation de débit
 

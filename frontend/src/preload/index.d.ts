@@ -10,6 +10,7 @@ declare global {
       setLayout: (layout: 'full' | 'standard' | 'split') => void
       closeWindow: () => void
       minimizeWindow: () => void
+      onProtocolLink: (callback: (url: string) => void) => () => void
     }
   }
 }

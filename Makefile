@@ -1,100 +1,122 @@
-COMPOSE_DEV=docker compose -f docker-compose.yml
-COMPOSE_PROD=docker compose -f docker-compose.prod.yml
+# Zatyshok — deux composes (dev / prod), une seule liste de cibles.
+#   make up      → dev : stack + frontend Electron au premier plan
+#   make serve   → stack seule (dev par défaut ; prod via COMPOSE_FILE)
+#   make web     → frontend dans le navigateur (HMR pur, sans Electron)
+#
+# Prod : make pull serve COMPOSE_FILE=docker-compose.prod.yml
 
-.PHONY: dev-up dev-down dev-build dev-logs dev-restart dev-backend dev-front
-.PHONY: prod-up prod-down prod-build prod-pull prod-logs prod-restart
-.PHONY: network clean ps seed db-shell reset-db release migrate prod-migrate
+COMPOSE_FILE ?= docker-compose.yml
+COMPOSE = docker compose -f $(COMPOSE_FILE)
 
-export USER_ID := $(shell id -u)
+export USER_ID  := $(shell id -u)
 export GROUP_ID := $(shell id -g)
 
 ifneq (,$(wildcard ./.env))
-    DB_USER := $(shell grep -E '^DB_USER=' .env | cut -d= -f2)
+    DB_USER     := $(shell grep -E '^DB_USER=' .env | cut -d= -f2)
     DB_PASSWORD := $(shell grep -E '^DB_PASSWORD=' .env | cut -d= -f2)
-    DB_NAME := $(shell grep -E '^DB_NAME=' .env | cut -d= -f2)
+    DB_NAME     := $(shell grep -E '^DB_NAME=' .env | cut -d= -f2)
 endif
 
-network:
-	@docker network inspect zatyshok-prod_app-network >/dev/null 2>&1 || docker network create zatyshok-prod_app-network
+.PHONY: help up serve web frontend-deps down logs restart backend build pull \
+        migrate seed reset-db db-shell test typecheck lint check clean ps release
 
-# --- Dev ---
-dev-build:
-	$(COMPOSE_DEV) build
+help:
+	@echo "Zatyshok — planner / mood tracker / budget (Electron + API + MariaDB)"
+	@echo ""
+	@echo "  make up        Stack dev + frontend Electron (foreground)"
+	@echo "  make serve     Stack seule (COMPOSE_FILE=docker-compose.prod.yml pour la prod)"
+	@echo "  make web       Frontend dans le navigateur (sans Electron)"
+	@echo "  make down / logs / restart / ps"
+	@echo "  make backend   Rebuild de l'API          make build   Construire l'image"
+	@echo "  make pull      Pull l'image GHCR (prod)"
+	@echo ""
+	@echo "  make migrate   Migrations SQL            make seed    Schéma + données"
+	@echo "  make reset-db  ⚠ Réinitialise la base dev  make db-shell"
+	@echo ""
+	@echo "  make check     typecheck + lint + tests (CI)   make test   Tests seuls"
+	@echo "  make release   Déclencher deploy.yml"
 
-dev-up: dev-build
-	$(COMPOSE_DEV) up -d
-	$(MAKE) -s dev-front &
+frontend-deps:
+	@if [ ! -d frontend/node_modules ]; then \
+		echo "→ Installation des dépendances frontend"; \
+		cd frontend && npm install; \
+	fi
+	@if [ ! -f frontend/node_modules/electron/path.txt ]; then \
+		echo "→ Téléchargement du binaire Electron"; \
+		cd frontend && node node_modules/electron/install.js; \
+	fi
 
-dev-down:
-	$(COMPOSE_DEV) down
-
-dev-front:
-	pkill -f "electron-vite dev" 2>/dev/null || true
+up: frontend-deps
+	$(COMPOSE) up -d --build
 	cd frontend && npm run dev
 
-dev-logs:
-	$(COMPOSE_DEV) logs -f
+serve:
+	@if [ "$(COMPOSE_FILE)" = "docker-compose.prod.yml" ]; then \
+		docker network inspect zatyshok-prod_app-network >/dev/null 2>&1 || \
+		docker network create zatyshok-prod_app-network; \
+	fi
+	$(COMPOSE) up -d
 
-dev-restart:
-	$(COMPOSE_DEV) restart backend
+web: frontend-deps
+	cd frontend && npm run dev:web
 
-dev-backend:
-	$(COMPOSE_DEV) up -d --build backend
+down:
+	$(COMPOSE) down
 
-# --- Prod (app only, no proxy) ---
-prod-build: network
-	$(COMPOSE_PROD) build
+build:
+	$(COMPOSE) build
 
-prod-pull: network
-	$(COMPOSE_PROD) pull backend
+pull:
+	$(COMPOSE) pull backend
 
-prod-up: network
-	$(COMPOSE_PROD) up -d
+logs:
+	$(COMPOSE) logs -f
 
-prod-down:
-	$(COMPOSE_PROD) down
+restart:
+	$(COMPOSE) restart
 
-prod-logs:
-	$(COMPOSE_PROD) logs -f
-
-prod-restart:
-	$(COMPOSE_PROD) restart
-
-# --- Utils ---
-ps:
-	$(COMPOSE_DEV) ps
-	$(COMPOSE_PROD) ps
-
-clean:
-	$(COMPOSE_DEV) down --remove-orphans
-	$(COMPOSE_PROD) down --remove-orphans
-
-seed:
-	docker exec -i zatyshok-db-dev mariadb -u $(DB_USER) -p$(DB_PASSWORD) $(DB_NAME) < init.sql
-	(echo "SET FOREIGN_KEY_CHECKS=0;" && cat datas.sql && echo "SET FOREIGN_KEY_CHECKS=1;") | docker exec -i zatyshok-db-dev mariadb -u $(DB_USER) -p$(DB_PASSWORD) $(DB_NAME)
+backend:
+	$(COMPOSE) up -d --build backend
 
 migrate:
 	@for f in migrations/*.sql; do \
 		echo "Applying $$f"; \
-		docker exec -i zatyshok-db-dev mariadb -u $(DB_USER) -p$(DB_PASSWORD) $(DB_NAME) < $$f || exit 1; \
+		$(COMPOSE) exec -T db mariadb -u $(DB_USER) -p$(DB_PASSWORD) $(DB_NAME) < $$f || exit 1; \
 	done
 
-prod-migrate:
-	@for f in migrations/*.sql; do \
-		echo "Applying $$f"; \
-		docker exec -i zatyshok-db mariadb -u $(DB_USER) -p$(DB_PASSWORD) $(DB_NAME) < $$f || exit 1; \
-	done
-
-db-shell:
-	docker exec -it zatyshok-db-dev mariadb -u root -p
+seed:
+	$(COMPOSE) exec -T db mariadb -u $(DB_USER) -p$(DB_PASSWORD) $(DB_NAME) < init.sql
+	(echo "SET FOREIGN_KEY_CHECKS=0;" && cat datas.sql && echo "SET FOREIGN_KEY_CHECKS=1;") | $(COMPOSE) exec -T db mariadb -u $(DB_USER) -p$(DB_PASSWORD) $(DB_NAME)
 
 reset-db:
-	$(COMPOSE_DEV) down
+	$(COMPOSE) down
 	sudo rm -rf ./zatyshok-db-data
-	$(COMPOSE_DEV) up -d
-	@echo "Attente de l'initialisation de MariaDB (15s)..."
+	$(COMPOSE) up -d
+	@echo "Initialisation de MariaDB (15s)..."
 	@sleep 15
 	$(MAKE) seed
+
+db-shell:
+	$(COMPOSE) exec db mariadb -u root -p
+
+test:
+	cd backend && npm test
+	cd frontend && npm test
+
+typecheck:
+	cd backend && npm run build
+	cd frontend && npm run typecheck
+
+lint:
+	cd frontend && npm run lint
+
+check: typecheck lint test
+
+clean:
+	$(COMPOSE) down --remove-orphans
+
+ps:
+	$(COMPOSE) ps
 
 release:
 	gh workflow run deploy.yml

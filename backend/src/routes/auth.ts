@@ -19,6 +19,60 @@ export const transporter = nodemailer.createTransport({
 const router = Router();
 const saltRounds = 10;
 
+/** Envoie l'email d'approbation (utilisé par l'inscription email ET Google). */
+export const sendApprovalEmail = async (
+  username: string,
+  email: string,
+  approvalToken: string,
+  isFr: boolean,
+): Promise<void> => {
+  const confirmLink = `${process.env.API_URL}/approve/${approvalToken}`;
+
+  const mailContent = isFr
+    ? {
+        subject: "Bienvenue ! Valide ton compte Zatyshok",
+        title: `Bienvenue ${username} !`,
+        text: "Merci de t'être inscrit. Clique sur le bouton ci-dessous pour activer ton compte :",
+        button: "Confirmer mon compte",
+        altText: "Si le bouton ne fonctionne pas, copie ce lien :",
+      }
+    : {
+        subject: "Welcome! Verify your Zatyshok account",
+        title: `Welcome ${username}!`,
+        text: "Thank you for signing up. Click the button below to activate your account:",
+        button: "Confirm my account",
+        altText: "If the button doesn't work, copy this link:",
+      };
+
+  await transporter.sendMail({
+    from: `"Zatyshok" <${process.env.SMTP_USER}>`,
+    to: email,
+    subject: mailContent.subject,
+    html: `
+      <div style="font-family: 'Quicksand', sans-serif; background-color: #faf7f2; color: #4e342e; padding: 40px; text-align: center; border-radius: 20px;">
+        <img src="cid:logo-app" alt="Zatyshok Logo" width="64" height="64" style="margin-bottom: 20px; border-radius: 16px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);" />
+        <h1 style="color: #8d7d77; margin-bottom: 10px;">${mailContent.title}</h1>
+        <p style="font-size: 16px; margin-bottom: 30px; font-weight: 500;">${mailContent.text}</p>
+        <a href="${confirmLink}" style="padding: 12px 25px; background-color: #8d7d77; color: white; text-decoration: none; border-radius: 10px; font-weight: 700; display: inline-block;">
+          ${mailContent.button}
+        </a>
+        <p style="margin-top: 25px; font-size: 13px; opacity: 0.7;">
+          ${mailContent.altText} <br>
+          <a href="${confirmLink}" style="color: #8d7d77;">${confirmLink}</a>
+        </p>
+        <p style="margin-top: 30px; font-size: 12px; opacity: 0.6;">© 2026 - Co Hai Se • Zatyshok • Automated Transmission</p>
+      </div>
+    `,
+    attachments: [
+      {
+        filename: "icon.png",
+        path: path.resolve("uploads/icon.png"),
+        cid: "logo-app",
+      },
+    ],
+  });
+};
+
 const validatePassword = (password: string): string | null => {
   if (password.length < 16) {
     return "Le mot de passe doit contenir au moins 16 caractères.";
@@ -62,6 +116,12 @@ router.post("/register", async (req: Request, res: Response) => {
       [username, email],
     );
     if (existing.length > 0) {
+      if (existing[0].google_sub) {
+        return res.status(400).json({
+          error:
+            "Un compte Google existe déjà avec cette adresse. Connecte-toi avec Google.",
+        });
+      }
       const field = existing[0].username === username ? "Username" : "Email";
       return res.status(400).json({ error: `${field} already taken` });
     }
@@ -76,49 +136,12 @@ router.post("/register", async (req: Request, res: Response) => {
     const confirmLink = `${process.env.API_URL}/approve/${approvalToken}`;
     const isFr = req.headers["accept-language"]?.startsWith("fr");
 
-    const mailContent = isFr
-      ? {
-          subject: "Bienvenue ! Valide ton compte Zatyshok",
-          title: `Bienvenue ${username} !`,
-          text: "Merci de t'être inscrit. Clique sur le bouton ci-dessous pour activer ton compte :",
-          button: "Confirmer mon compte",
-          altText: "Si le bouton ne fonctionne pas, copie ce lien :",
-        }
-      : {
-          subject: "Welcome! Verify your Zatyshok account",
-          title: `Welcome ${username}!`,
-          text: "Thank you for signing up. Click the button below to activate your account:",
-          button: "Confirm my account",
-          altText: "If the button doesn't work, copy this link:",
-        };
-
-    await transporter.sendMail({
-      from: `"Zatyshok" <${process.env.SMTP_USER}>`,
-      to: email,
-      subject: mailContent.subject,
-      html: `
-        <div style="font-family: 'Quicksand', sans-serif; background-color: #faf7f2; color: #4e342e; padding: 40px; text-align: center; border-radius: 20px;">
-          <img src="cid:logo-app" alt="Zatyshok Logo" width="64" height="64" style="margin-bottom: 20px; border-radius: 16px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);" />
-          <h1 style="color: #8d7d77; margin-bottom: 10px;">${mailContent.title}</h1>
-          <p style="font-size: 16px; margin-bottom: 30px; font-weight: 500;">${mailContent.text}</p>
-          <a href="${confirmLink}" style="padding: 12px 25px; background-color: #8d7d77; color: white; text-decoration: none; border-radius: 10px; font-weight: 700; display: inline-block;">
-            ${mailContent.button}
-          </a>
-          <p style="margin-top: 25px; font-size: 13px; opacity: 0.7;">
-            ${mailContent.altText} <br>
-            <a href="${confirmLink}" style="color: #8d7d77;">${confirmLink}</a>
-          </p>
-          <p style="margin-top: 30px; font-size: 12px; opacity: 0.6;">© 2026 - Co Hai Se • Zatyshok • Automated Transmission</p>
-        </div>
-      `,
-      attachments: [
-        {
-          filename: "icon.png",
-          path: path.resolve("uploads/icon.png"),
-          cid: "logo-app",
-        },
-      ],
-    });
+    try {
+      await sendApprovalEmail(username, email, approvalToken, !!isFr);
+    } catch (mailErr) {
+      console.error("[REGISTER MAIL ERROR]", mailErr);
+      // Le compte est créé, on ne bloque pas l'inscription pour un souci d'email.
+    }
 
     const responseMessage = isFr
       ? "Compte créé ! Vérifie tes emails pour confirmer ton inscription."
@@ -146,6 +169,14 @@ router.post("/login", async (req: Request, res: Response) => {
       return res.status(401).json({ error: "Invalid credentials" });
 
     const user = users[0];
+
+    if (!user.password) {
+      return res.status(401).json({
+        error:
+          "Ce compte utilise la connexion Google. Connecte-toi avec Google.",
+      });
+    }
+
     const match = await bcrypt.compare(password, user.password);
     if (!match) return res.status(401).json({ error: "Invalid credentials" });
 

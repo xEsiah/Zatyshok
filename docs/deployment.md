@@ -4,8 +4,7 @@
 
 ```sh
 cp .env.example .env    # renseigner toutes les clés
-make dev-up             # db + backend Dockerisés
-make dev-front          # app Electron (Vite 5173)
+make up                 # stack Docker + frontend Electron (foreground)
 make migrate            # migrations idempotentes (si nouvelles)
 ```
 
@@ -32,32 +31,55 @@ API sur `http://localhost:3000`, base sur `localhost:3306`.
 
 ## Services
 
+Deux composes : `docker-compose.yml` (dev, projet `zatyshok-dev`) et
+`docker-compose.prod.yml` (serveur, projet `zatyshok-prod`). Le Makefile les
+pilote avec les mêmes cibles ; `COMPOSE_FILE` choisit le fichier.
+
 | Compose | Service   | Port             | Rôle                                              |
 | ------- | --------- | ---------------- | ------------------------------------------------- |
 | dev     | `db`      | `3306:3306`      | MariaDB 10.11, bind mount `./zatyshok-db-data`    |
 | dev     | `backend` | `3000:3000`      | build local, `env_file: .env`, uploads montés     |
 | prod    | `db`      | `127.0.0.1:3306` | idem, bind mount `../zatyshok-db-data`            |
-| prod    | `backend` | `3000:3000`      | image `zatyshok-backend:latest` (multi-stage tsc) |
+| prod    | `backend` | `3000:3000`      | image `ghcr.io/xesiah/zatyshok-backend:latest`    |
 
 Le backend refuse de démarrer sans base saine (`depends_on: service_healthy`).
 
 ## Commandes Makefile
 
 ```sh
-make help 2>/dev/null || grep -E '^[a-z-]+:' Makefile   # cibles disponibles
-make dev-up / dev-down / dev-backend / dev-logs / dev-front
-make prod-build / prod-up / prod-down / prod-logs / prod-restart
-make migrate         # migrations/ → base dev
-make prod-migrate    # migrations/ → base prod (container zatyshok-db)
-make seed            # init.sql + datas.sql → base dev
-make db-shell        # shell mariadb (dev)
-make release         # gh workflow run deploy.yml
+make help             # toutes les cibles (défaut : make sans argument)
+make up               # TOUT en une commande : stack dev + frontend Electron (foreground)
+make serve            # stack seule (dev ; prod avec COMPOSE_FILE=docker-compose.prod.yml)
+make web              # frontend dans le navigateur (sans Electron, HMR pur)
+
+make down             # arrêter
+make backend          # rebuild de l'API après un changement TS
+make build            # construire l'image localement
+make pull             # pull de l'image GHCR (prod)
+make logs / restart / ps
+
+make migrate          # migrations/ → base
+make seed             # init.sql + datas.sql → base
+make reset-db         # ⚠ réinitialise complètement la base dev
+make db-shell         # shell mariadb
+make test             # Vitest backend + frontend
+make typecheck        # build tsc backend + typecheck frontend
+make lint             # ESLint frontend
+make check            # typecheck + lint + tests (identique à la CI)
+make release          # gh workflow run deploy.yml
 ```
 
-`migrate` / `prod-migrate` bouclent sur `migrations/*.sql` et s'appuient sur
-des fichiers **idempotents** (`IF NOT EXISTS`) : rejeu sûr à chaque exécution.
-Les identifiants sont lus depuis `.env` par le Makefile (jamais dans la
-commande ni dans le dépôt).
+En prod, les mêmes cibles reçoivent le compose serveur :
+
+```sh
+make pull serve COMPOSE_FILE=docker-compose.prod.yml
+make migrate COMPOSE_FILE=docker-compose.prod.yml
+```
+
+`migrate` boucle sur `migrations/*.sql` et s'appuie sur des fichiers
+**idempotents** (`IF NOT EXISTS`) : rejeu sûr à chaque exécution. Les
+identifiants sont lus depuis `.env` par le Makefile (jamais dans la commande
+ni dans le dépôt).
 
 ## Intégration continue / déploiement continu
 
@@ -74,7 +96,7 @@ flowchart LR
         PR2 --> F[commit branche update-feed]
     end
     subgraph "deploy.yml (push main)"
-        D1[git pull] --> D2[make prod-migrate] --> D3[make prod-build] --> D4[make prod-up]
+        D1[git pull] --> D2["make migrate<br/>COMPOSE_FILE=prod"] --> D3["make pull"] --> D4["make serve<br/>COMPOSE_FILE=prod"]
     end
     U[Client electron-updater] --> F
 ```
@@ -82,7 +104,7 @@ flowchart LR
 | Workflow      | Déclencheur                                                                        | Rôle                                                                                                                              |
 | ------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `release.yml` | tag `v*`                                                                           | preflight (`GITEA_TOKEN` **obligatoire**, validé via API Gitea), builds, release pont GitHub + release Gitea + feed `update-feed` |
-| `deploy.yml`  | push `main` (`backend/**`, `migrations/**`, compose, Makefile, workflow) ou manuel | runner self-hosted : `git pull` → `make prod-migrate` → `make prod-build` → `make prod-up` → prune                                |
+| `deploy.yml`  | push `main` (`backend/**`, `migrations/**`, compose, Makefile, workflow) ou manuel | runner self-hosted : `git pull` → migrations puis `make pull serve` sur le compose prod → prune |
 | `auto-pr.yml` | push hors `main`                                                                   | ouverture automatique de PR                                                                                                       |
 
 ### Serveur d'application
@@ -125,15 +147,15 @@ docker exec -i zatyshok-db sh -c 'exec mariadb-dump -u"$MYSQL_USER" -p"$MYSQL_PA
 ```
 
 `make seed` et `make reset-db` (dev) **détruisent** des données : `reset-db`
-supprime le dossier `zatyshok-db-data` (sudo requis) avant de repartir de
+supprime le dossier `./zatyshok-db-data` (sudo requis) avant de repartir de
 `init.sql` + `datas.sql`.
 
 ## Migrations en production
 
 1. Changer le schéma = nouveau `migrations/00N_*.sql` idempotent (+ miroir
    `init.sql`).
-2. Push `main` → `deploy.yml` l'applique (`make prod-migrate`) avant le
-   rebuild, à chaque déploiement.
+2. Push `main` → `deploy.yml` l'applique (`make migrate`) avant le
+   redéploiement, à chaque déploiement.
 3. Vérifier : sur le serveur,
    `docker exec -i zatyshok-db mariadb -u "$DB_USER" -p"$DB_PASSWORD" "$DB_NAME" -e "SHOW COLUMNS FROM users LIKE 'is_admin'"`.
 4. En dev : `make migrate` (déjà joué sur la base de test).

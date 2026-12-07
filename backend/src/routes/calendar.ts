@@ -1,6 +1,7 @@
 import { Router, Request, Response } from "express";
 import auth from "../middlewares/auth.js";
 import db from "../config/db.js";
+import { deleteExternal, pushEntry } from "../services/calendarSync/orchestrator.js";
 import multer from "multer";
 import path from "path";
 import fs from "fs/promises";
@@ -113,7 +114,7 @@ router.post("/", auth, async (req: Request, res: Response) => {
     recurrence_rule = null,
   } = req.body;
   try {
-    await db.execute(
+    const [result]: any = await db.execute(
       "INSERT INTO calendar_entries (text, date, moment, category, entry_type, media_url, is_recurring, recurrence_rule, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
       [
         text,
@@ -127,6 +128,14 @@ router.post("/", auth, async (req: Request, res: Response) => {
         req.user.id,
       ],
     );
+    const entryId = result.insertId;
+    const [rows]: any = await db.query(
+      "SELECT * FROM calendar_entries WHERE id = ? AND user_id = ?",
+      [entryId, req.user.id],
+    );
+    if (rows.length) {
+      void pushEntry(req.user.id, rows[0]);
+    }
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: "Database error" });
@@ -192,6 +201,14 @@ router.patch("/:id", auth, async (req: Request, res: Response) => {
       await deleteAudioFile(current.media_url);
     }
 
+    const [updatedRows]: any = await db.query(
+      "SELECT * FROM calendar_entries WHERE id = ? AND user_id = ?",
+      [id, req.user.id],
+    );
+    if (updatedRows.length) {
+      void pushEntry(req.user.id, updatedRows[0]);
+    }
+
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: "Database error" });
@@ -211,6 +228,12 @@ router.delete("/:id", auth, async (req: Request, res: Response) => {
         .status(404)
         .json({ error: "Ressource non trouvée ou non autorisée" });
     }
+
+    // Supprime d'abord les événements externes liés (les mappings sont
+    // supprimés en cascade avec l'entrée).
+    await deleteExternal(req.user.id, Number(id)).catch((err) =>
+      console.error(`[SYNC] delete external entry ${id}:`, err),
+    );
 
     await db.execute("DELETE FROM calendar_entries WHERE id = ? AND user_id = ?", [
       id,

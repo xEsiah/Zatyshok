@@ -3,6 +3,7 @@ import { api, SpotifyTrack } from '../services'
 import { Icon } from './Icon'
 import { useUser } from './UserContext'
 import { Card } from './layout/Card'
+import { AppleCalendarWidget, GoogleCalendarWidget } from './CalendarSyncWidgets'
 
 export function ApiSlider(): JSX.Element {
   const [apiIndex, setApiIndex] = useState(0)
@@ -148,6 +149,26 @@ export function ApiSlider(): JSX.Element {
           )}
         </div>
       )
+    },
+    {
+      id: 'google-calendar',
+      icon: (
+        <span className="relative z-2 text-[1.8rem]">
+          <Icon name="google" size={29} />
+        </span>
+      ),
+      label: t.integrations.googleSection,
+      value: <GoogleCalendarWidget />
+    },
+    {
+      id: 'apple-calendar',
+      icon: (
+        <span className="relative z-2 text-[1.8rem]">
+          <Icon name="apple" size={29} />
+        </span>
+      ),
+      label: t.integrations.appleSection,
+      value: <AppleCalendarWidget />
     }
   ]
 

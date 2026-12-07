@@ -1,7 +1,7 @@
 import { JSX, useState, useEffect, useCallback } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Login } from './components/Login'
-import { ModalProvider } from './components/ModalContext'
+import { ModalProvider, useModal } from './components/ModalContext'
 import { UserProvider, useUser, Role } from './components/UserContext'
 import { AppShell } from './components/AppShell'
 import { T } from './components/T'
@@ -15,6 +15,7 @@ function AppContent(): JSX.Element {
   const [isLoading, setIsLoading] = useState<boolean>(true)
 
   const { setUserRole, setUserId, setProfilePicture, setCurrentUsername, t } = useUser()
+  const { showModal } = useModal()
 
   const loadSession = useCallback(async (): Promise<void> => {
     try {
@@ -53,6 +54,44 @@ function AppContent(): JSX.Element {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadSession()
   }, [loadSession])
+
+  // Deep-links zatyshok://auth?token=... renvoyés par le callback OAuth Google.
+  useEffect(() => {
+    const unsubscribe = window.api.onProtocolLink((url) => {
+      try {
+        const parsed = new URL(url)
+        if (parsed.host !== 'auth') return
+
+        if (parsed.searchParams.get('pending') === '1') {
+          showModal({
+            title: t.login.modalWaitTitle,
+            message: t.login.googlePendingMsg,
+            type: 'alert'
+          })
+          return
+        }
+
+        const token = parsed.searchParams.get('token')
+        const userId = parsed.searchParams.get('userId')
+        if (!token || !userId) return
+
+        window.api.setStoreValue('user_token', token)
+        window.api.setStoreValue('user_id', userId)
+        const username = parsed.searchParams.get('username')
+        const role = parsed.searchParams.get('role')
+        const profilePicture = parsed.searchParams.get('profilePicture')
+        if (username) window.api.setStoreValue('username', username)
+        if (role) window.api.setStoreValue('user_role', role)
+        if (profilePicture) window.api.setStoreValue('profile_picture', profilePicture)
+
+        loadSession()
+      } catch {
+        /* URL non conforme : ignorée */
+      }
+    })
+    return unsubscribe
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadSession, showModal])
 
   const handleLogout = (): void => {
     window.api.deleteStoreValue('user_token')

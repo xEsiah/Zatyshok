@@ -8,7 +8,14 @@ const api = {
   deleteStoreValue: (key: string) => ipcRenderer.send('delete-store', key),
   setLayout: (layout: 'full' | 'standard' | 'split') => ipcRenderer.send('set-layout', layout),
   closeWindow: () => ipcRenderer.send('window-close'),
-  minimizeWindow: () => ipcRenderer.send('window-minimize')
+  minimizeWindow: () => ipcRenderer.send('window-minimize'),
+  onProtocolLink: (callback: (url: string) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, url: string): void => callback(url)
+    ipcRenderer.on('protocol-link', listener)
+    return () => {
+      ipcRenderer.removeListener('protocol-link', listener)
+    }
+  }
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

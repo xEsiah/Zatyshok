@@ -40,10 +40,13 @@ This project is structured as a monorepo containing both the desktop frontend an
 
 ### Quick Start (Makefile)
 
-- `make dev`: Launches the local infrastructure (MariaDB and Backend via Docker) and starts the frontend development server.
-- `make prod`: Builds and launches the production infrastructure with the Cloudflare tunnel.
-- `make clean`: Stops and removes all dev and prod containers.
+- `make up`: Starts the dev stack (MariaDB + API via Docker, building the image) and launches the Electron frontend in the foreground.
+- `make serve`: Starts the stack alone (add `COMPOSE_FILE=docker-compose.prod.yml` on the server, as `deploy.yml` does).
+- `make web`: Runs the frontend in the browser (no Electron, pure HMR).
+- `make clean`: Stops and removes the containers.
 - `make seed`: Initializes the database with structure and default data.
+
+Two compose files remain (`docker-compose.yml` for dev, `docker-compose.prod.yml` for the server); the Makefile exposes a single set of targets and selects the file with `COMPOSE_FILE`.
 
 ### Backend Development
 
@@ -53,11 +56,11 @@ To recompile sources and recreate the backend container:
 
 ### Container Management
 
-- `make ps`: View container status for both environments
+- `make ps`: View container status
 - `make logs`: View backend logs in real-time
 - `make restart`: Restart the Node.js API process
-- `make down`: Stop all infrastructure cleanly
-- `make up`: Start development infrastructure in the background
+- `make down`: Stop the infrastructure cleanly
+- `make serve`: Start the infrastructure in the background (no frontend)
 
 ### Database Management
 
@@ -68,4 +71,4 @@ The database runs in isolation and stores persistent data in `./zatyshok-db-data
 
 ---
 
-**2026 - Co Hai Se | All rights reserved**
+**2026 - [CoHaiSe](https://cohaise.dev) | All rights reserved**

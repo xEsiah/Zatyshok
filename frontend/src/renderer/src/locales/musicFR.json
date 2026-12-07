@@ -106,7 +106,9 @@
     "resetBtn": {
       "text": "Remixer",
       "icon": "icons/headphones.png"
-    }
+    },
+    "googleContinue": "Continuer avec Google",
+    "googlePendingMsg": "Compte créé ! Un administrateur doit encore l'approuver."
   },
   "daily": {
     "upcoming": {
@@ -391,6 +393,29 @@
     },
     "micAllow": "Ouvrir",
     "micDeny": "Muter"
+  },
+  "integrations": {
+    "title": "Intégrations",
+    "googleSection": "Google Calendar",
+    "appleSection": "Apple Calendar",
+    "statusLinked": "Connecté",
+    "statusNotLinked": "Non connecté",
+    "connectGoogle": "Lier Google",
+    "connectApple": "Lier iCloud",
+    "disconnect": "Déconnecter",
+    "syncNow": "Synchroniser",
+    "chooseCalendar": "Choisir le calendrier",
+    "lastSync": "Dernière synchro",
+    "never": "Jamais",
+    "appleId": "Apple ID (email)",
+    "appPassword": "Mot de passe spécifique d'app",
+    "googleLinkSuccess": "Google Calendar est lié ! Choisis ton calendrier ci-dessous.",
+    "appleLinkSuccess": "iCloud est lié ! Choisis ton calendrier ci-dessous.",
+    "appleHelpTitle": "C'est quoi un mot de passe spécifique ?",
+    "appleHelpText": "Apple ne permet pas de connexion directe au calendrier. Pour lier iCloud, génère un mot de passe spécifique d'app sur ton compte Apple (Connexion et sécurité → Mots de passe spécifiques d'app). L'authentification à deux facteurs doit être activée.",
+    "appleHelpLink": "Ouvrir account.apple.com",
+    "authErrorGoogle": "L'accès Google a été révoqué. Reconnecte ton compte.",
+    "authErrorApple": "L'accès Apple a été révoqué. Reconnecte-toi avec un nouveau mot de passe spécifique."
   },
   "notif": {
     "title": {
