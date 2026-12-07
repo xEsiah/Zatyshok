@@ -107,12 +107,19 @@ export const unfoldIcal = (ics: string): string => ics.replace(/\r?\n[ \t]/g, ""
 export const buildIcalEvent = (params: {
   uid: string;
   summary: string;
-  dtstart: string; // YYYYMMDDTHHMMSS flottant
+  dtstart: string; // YYYYMMDDTHHMMSS flottant, ou YYYYMMDD si allDay
   dtend: string;
+  allDay?: boolean;
   moment?: string | null;
   category?: string | null;
   rrule?: string | null;
 }): string => {
+  const startLine = params.allDay
+    ? `DTSTART;VALUE=DATE:${params.dtstart}`
+    : `DTSTART:${params.dtstart}`;
+  const endLine = params.allDay
+    ? `DTEND;VALUE=DATE:${params.dtend}`
+    : `DTEND:${params.dtend}`;
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -121,8 +128,8 @@ export const buildIcalEvent = (params: {
     "BEGIN:VEVENT",
     `UID:${params.uid}`,
     `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")}`,
-    `DTSTART:${params.dtstart}`,
-    `DTEND:${params.dtend}`,
+    startLine,
+    endLine,
     `SUMMARY:${escapeIcalText(params.summary)}`,
   ];
   if (params.moment) lines.push(`X-ZATYSHOK-MOMENT:${params.moment}`);
@@ -138,6 +145,7 @@ export interface ParsedIcalEvent {
   dtstartValue: string | null;
   dtstartTzid: string | null;
   dtendValue: string | null;
+  isAllDay: boolean;
   rrule: string | null;
   status: string | null;
   recurrenceId: boolean;
@@ -174,6 +182,8 @@ export const parseIcalEvent = (ics: string): ParsedIcalEvent | null => {
     dtstartValue,
     dtstartTzid,
     dtendValue: /^DTEND(?:;[^\r\n]*)?:(\d{8}(?:T\d{6}Z?)?)/m.exec(block)?.[1] ?? null,
+    // Jour entier : DTSTART;VALUE=DATE (ou valeur sans partie horaire).
+    isAllDay: Boolean(dtstartValue && !dtstartValue.includes("T")),
     rrule: pick(/^RRULE:(.+)$/m),
     status: pick(/^STATUS:(.+)$/m)?.toUpperCase() ?? null,
     recurrenceId: false,

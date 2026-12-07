@@ -13,7 +13,7 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
-    version: '2.4.0',
+    version: '2.4.1',
     date: '07-12-2026',
     content: {
       fr: {
@@ -25,7 +25,8 @@ export const PATCH_NOTES: PatchNote[] = [
           '- Nouveaux widgets de connexion dans le tableau de bord, sur le modèle de la météo et de Spotify : choix du calendrier, synchronisation manuelle et état de la connexion.',
           '- Si un accès est révoqué chez Google ou Apple, le widget l\u0027indique et permet de reconnecter le compte sans perdre les données.',
           '- Les moments de la journée sont convertis en créneaux horaires (matin 09:00, après-midi 14:00, soir 19:00, nuit 21:00) pour un aller-retour fidèle entre Zatyshok et les agendas.',
-          '- Les notes restent privées : seuls les événements et les objectifs sont synchronisés.'
+          '- Les notes restent privées : seuls les événements et les objectifs sont synchronisés.',
+          '- Les événements « toute la journée » restent des journées entières (sans créneau horaire) dans Zatyshok, Google et Apple, et peuvent être marqués comme tels à la création.'
         ]
       },
       en: {
@@ -37,7 +38,8 @@ export const PATCH_NOTES: PatchNote[] = [
           '- New connection widgets on the dashboard, modeled on weather and Spotify: calendar selection, manual sync and connection status.',
           '- If access is revoked on Google or Apple, the widget reports it and lets you reconnect without losing data.',
           '- Times of day are mapped to time slots (morning 09:00, afternoon 14:00, evening 19:00, night 21:00) for a faithful round-trip between Zatyshok and calendars.',
-          '- Notes stay private: only events and goals are synced.'
+          '- Notes stay private: only events and goals are synced.',
+          '- All-day events stay whole-day (no time slot) in Zatyshok, Google and Apple, and can be marked as such when creating an entry.'
         ]
       }
     }

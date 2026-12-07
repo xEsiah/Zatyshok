@@ -201,6 +201,7 @@
     },
     "lblDate": "Release date:",
     "lblTime": "Showtime:",
+    "allDay": "All day",
     "placeholder": "Record your ideas here...",
     "btnCancel": "Stop",
     "btnSave": {

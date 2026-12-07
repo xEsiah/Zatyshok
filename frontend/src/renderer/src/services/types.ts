@@ -9,6 +9,7 @@ export interface CalendarEntry {
   media_url?: string | null
   is_recurring?: boolean | number
   recurrence_rule?: string | null
+  all_day?: boolean | number
   created_at?: string
 }
 

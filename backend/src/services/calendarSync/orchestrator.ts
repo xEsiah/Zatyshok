@@ -421,8 +421,8 @@ const applyGoogleEvent = async (
     if (!entries.length) {
       // Orphelin : l'entrée a disparu côté Zatyshok, on recrée.
       const [r]: any = await db.execute(
-        "INSERT INTO calendar_entries (user_id, text, date, moment, category, entry_type, is_recurring, recurrence_rule) VALUES (?, ?, ?, ?, ?, 'text', ?, ?)",
-        [user.id, patch.text, patch.date, patch.moment, patch.category, patch.is_recurring, patch.recurrence_rule],
+        "INSERT INTO calendar_entries (user_id, text, date, moment, category, entry_type, is_recurring, recurrence_rule, all_day) VALUES (?, ?, ?, ?, ?, 'text', ?, ?, ?)",
+        [user.id, patch.text, patch.date, patch.moment, patch.category, patch.is_recurring, patch.recurrence_rule, patch.all_day],
       );
       await db.execute(
         "UPDATE calendar_sync_map SET zentry_id = ? WHERE id = ?",
@@ -447,8 +447,8 @@ const applyGoogleEvent = async (
     }
 
     await db.execute(
-      "UPDATE calendar_entries SET text = ?, date = ?, moment = ?, category = ?, is_recurring = ?, recurrence_rule = ? WHERE id = ?",
-      [patch.text, patch.date, patch.moment, patch.category, patch.is_recurring, patch.recurrence_rule, entry.id],
+      "UPDATE calendar_entries SET text = ?, date = ?, moment = ?, category = ?, is_recurring = ?, recurrence_rule = ?, all_day = ? WHERE id = ?",
+      [patch.text, patch.date, patch.moment, patch.category, patch.is_recurring, patch.recurrence_rule, patch.all_day, entry.id],
     );
     await db.execute("UPDATE calendar_sync_map SET etag = ?, last_synced_at = NOW() WHERE id = ?", [
       item.etag ?? "",
@@ -460,8 +460,8 @@ const applyGoogleEvent = async (
 
   // Nouvel événement externe → nouvelle entrée Zatyshok.
   const [r]: any = await db.execute(
-    "INSERT INTO calendar_entries (user_id, text, date, moment, category, entry_type, is_recurring, recurrence_rule) VALUES (?, ?, ?, ?, ?, 'text', ?, ?)",
-    [user.id, patch.text, patch.date, patch.moment, patch.category, patch.is_recurring, patch.recurrence_rule],
+    "INSERT INTO calendar_entries (user_id, text, date, moment, category, entry_type, is_recurring, recurrence_rule, all_day) VALUES (?, ?, ?, ?, ?, 'text', ?, ?, ?)",
+    [user.id, patch.text, patch.date, patch.moment, patch.category, patch.is_recurring, patch.recurrence_rule, patch.all_day],
   );
   await db.execute(
     "INSERT INTO calendar_sync_map (user_id, zentry_id, provider, external_id, etag) VALUES (?, ?, 'google', ?, ?)",
@@ -617,8 +617,8 @@ const applyAppleObject = async (
     ]);
     if (!entries.length) {
       const [r]: any = await db.execute(
-        "INSERT INTO calendar_entries (user_id, text, date, moment, category, entry_type, is_recurring, recurrence_rule) VALUES (?, ?, ?, ?, ?, 'text', ?, ?)",
-        [user.id, patch.text, patch.date, patch.moment, patch.category, patch.is_recurring, patch.recurrence_rule],
+        "INSERT INTO calendar_entries (user_id, text, date, moment, category, entry_type, is_recurring, recurrence_rule, all_day) VALUES (?, ?, ?, ?, ?, 'text', ?, ?, ?)",
+        [user.id, patch.text, patch.date, patch.moment, patch.category, patch.is_recurring, patch.recurrence_rule, patch.all_day],
       );
       await db.execute(
         "UPDATE calendar_sync_map SET zentry_id = ?, etag = ?, external_href = ? WHERE id = ?",
@@ -629,8 +629,8 @@ const applyAppleObject = async (
     }
 
     await db.execute(
-      "UPDATE calendar_entries SET text = ?, date = ?, moment = ?, category = ?, is_recurring = ?, recurrence_rule = ? WHERE id = ?",
-      [patch.text, patch.date, patch.moment, patch.category, patch.is_recurring, patch.recurrence_rule, entries[0].id],
+      "UPDATE calendar_entries SET text = ?, date = ?, moment = ?, category = ?, is_recurring = ?, recurrence_rule = ?, all_day = ? WHERE id = ?",
+      [patch.text, patch.date, patch.moment, patch.category, patch.is_recurring, patch.recurrence_rule, patch.all_day, entries[0].id],
     );
     await db.execute(
       "UPDATE calendar_sync_map SET etag = ?, external_id = ?, external_href = ?, last_synced_at = NOW() WHERE id = ?",
@@ -641,8 +641,8 @@ const applyAppleObject = async (
   }
 
   const [r]: any = await db.execute(
-    "INSERT INTO calendar_entries (user_id, text, date, moment, category, entry_type, is_recurring, recurrence_rule) VALUES (?, ?, ?, ?, ?, 'text', ?, ?)",
-    [user.id, patch.text, patch.date, patch.moment, patch.category, patch.is_recurring, patch.recurrence_rule],
+    "INSERT INTO calendar_entries (user_id, text, date, moment, category, entry_type, is_recurring, recurrence_rule, all_day) VALUES (?, ?, ?, ?, ?, 'text', ?, ?, ?)",
+    [user.id, patch.text, patch.date, patch.moment, patch.category, patch.is_recurring, patch.recurrence_rule, patch.all_day],
   );
   await db.execute(
     "INSERT INTO calendar_sync_map (user_id, zentry_id, provider, external_id, external_href, etag) VALUES (?, ?, 'apple', ?, ?, ?)",
@@ -695,7 +695,10 @@ export const pullAppleForUser = async (userId: number): Promise<void> => {
 
     // Réconciliation des suppressions : objet absent côté iCloud + entrée
     // encore dans la fenêtre → suppression côté Zatyshok.
+    // Sécurité : une réponse vide/partielle ne doit pas vider le calendrier.
+    if (objects.length === 0) return;
     const windowStart = from.toISOString().slice(0, 10);
+    const windowEnd = to.toISOString().slice(0, 10);
     const [maps]: any = await db.query(
       `SELECT m.*, e.date FROM calendar_sync_map m
        LEFT JOIN calendar_entries e ON e.id = m.zentry_id
@@ -704,7 +707,7 @@ export const pullAppleForUser = async (userId: number): Promise<void> => {
     );
     for (const m of maps) {
       if (seen.has(m.external_href)) continue;
-      if (!m.date || m.date < windowStart) continue;
+      if (!m.date || m.date < windowStart || m.date > windowEnd) continue;
       await db.execute("DELETE FROM calendar_entries WHERE id = ? AND user_id = ?", [
         m.zentry_id,
         userId,
