@@ -14,6 +14,7 @@ export function WriteView({ onBack }: { onBack: () => void }): JSX.Element {
   const [category, setCategory] = useState<'goal' | 'event' | 'note'>('goal')
   const [date, setDate] = useState<string>(new Date().toLocaleDateString('en-CA'))
   const [time, setTime] = useState<string>('')
+  const [allDay, setAllDay] = useState<boolean>(false)
   const [hasDate, setHasDate] = useState<boolean>(true)
   const [isRecurring, setIsRecurring] = useState<boolean>(false)
   const [recurrenceRule, setRecurrenceRule] = useState<string>('daily')
@@ -140,7 +141,7 @@ export function WriteView({ onBack }: { onBack: () => void }): JSX.Element {
 
   const handleSend = async (): Promise<void> => {
     if (!text.trim()) return
-    const finalText = time ? `[${time}] ${text}` : text
+    const finalText = time && !allDay ? `[${time}] ${text}` : text
 
     let momentValue: 'morning' | 'afternoon' | 'evening' | 'night' = 'morning'
     const hourToCheck = time ? parseInt(time.split(':')[0], 10) : new Date().getHours()
@@ -184,7 +185,8 @@ export function WriteView({ onBack }: { onBack: () => void }): JSX.Element {
         entry_type: entryType,
         media_url: mediaUrl,
         is_recurring: isRecurring ? 1 : 0,
-        recurrence_rule: isRecurring ? recurrenceRule : null
+        recurrence_rule: isRecurring ? recurrenceRule : null,
+        all_day: allDay ? 1 : 0
       })
       showModal({
         title: t.write.savedTitle,
@@ -270,8 +272,18 @@ export function WriteView({ onBack }: { onBack: () => void }): JSX.Element {
                 type="time"
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
-                className="w-full bg-(--field-bg) border-0 px-3.75 py-3 rounded-xl text-profond shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)] outline-hidden box-border"
+                disabled={allDay}
+                className="w-full bg-(--field-bg) border-0 px-3.75 py-3 rounded-xl text-profond shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)] outline-hidden box-border disabled:opacity-40 disabled:cursor-not-allowed"
               />
+              <label className="flex flex-row items-center justify-center gap-1.5 cursor-pointer text-[0.9rem] font-semibold text-lilas-doux pl-1.25">
+                <input
+                  type="checkbox"
+                  checked={allDay}
+                  onChange={(e) => setAllDay(e.target.checked)}
+                  className="m-0 w-3.5 h-3.5 accent-profond"
+                />
+                {t.write.allDay}
+              </label>
             </div>
 
             <div className="flex-[1.5] flex flex-col items-start gap-2">

@@ -112,10 +112,11 @@ router.post("/", auth, async (req: Request, res: Response) => {
     media_url = null,
     is_recurring = 0,
     recurrence_rule = null,
+    all_day = 0,
   } = req.body;
   try {
     const [result]: any = await db.execute(
-      "INSERT INTO calendar_entries (text, date, moment, category, entry_type, media_url, is_recurring, recurrence_rule, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO calendar_entries (text, date, moment, category, entry_type, media_url, is_recurring, recurrence_rule, all_day, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       [
         text,
         date,
@@ -125,6 +126,7 @@ router.post("/", auth, async (req: Request, res: Response) => {
         media_url,
         is_recurring,
         recurrence_rule,
+        all_day ? 1 : 0,
         req.user.id,
       ],
     );
@@ -164,6 +166,7 @@ router.patch("/:id", auth, async (req: Request, res: Response) => {
     media_url,
     is_recurring,
     recurrence_rule,
+    all_day,
   } = req.body;
   try {
     const [existing]: any = await db.query(
@@ -180,7 +183,7 @@ router.patch("/:id", auth, async (req: Request, res: Response) => {
       media_url !== undefined && media_url !== current.media_url;
 
     await db.execute(
-      "UPDATE calendar_entries SET text = ?, date = ?, moment = ?, category = ?, entry_type = ?, media_url = ?, is_recurring = ?, recurrence_rule = ? WHERE id = ? AND user_id = ?",
+      "UPDATE calendar_entries SET text = ?, date = ?, moment = ?, category = ?, entry_type = ?, media_url = ?, is_recurring = ?, recurrence_rule = ?, all_day = ? WHERE id = ? AND user_id = ?",
       [
         text !== undefined ? text : current.text,
         date !== undefined ? date : current.date,
@@ -192,6 +195,7 @@ router.patch("/:id", auth, async (req: Request, res: Response) => {
         recurrence_rule !== undefined
           ? recurrence_rule
           : current.recurrence_rule,
+        all_day !== undefined ? (all_day ? 1 : 0) : current.all_day,
         id,
         req.user.id,
       ],

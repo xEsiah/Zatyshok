@@ -50,6 +50,14 @@ describe("entryToGoogleEvent", () => {
     });
     expect(event.recurrence).toEqual(["RRULE:FREQ=WEEKLY"]);
   });
+
+  it("exporte un jour entier en date seule (sans créneau horaire)", () => {
+    const event = entryToGoogleEvent({ ...baseEntry, all_day: 1 });
+    expect(event.start).toEqual({ date: "2026-12-07" });
+    expect(event.end).toEqual({ date: "2026-12-08" });
+    expect((event.extendedProperties as any).private.zatyshokMoment).toBeUndefined();
+    expect((event.extendedProperties as any).private.zatyshokAllDay).toBe("1");
+  });
 });
 
 describe("entryToIcal", () => {
@@ -93,6 +101,7 @@ describe("googleEventToEntry", () => {
       category: "event",
       is_recurring: 0,
       recurrence_rule: null,
+      all_day: 0,
     });
   });
 
@@ -114,6 +123,7 @@ describe("googleEventToEntry", () => {
     });
     expect(patch?.date).toBe("2026-12-07");
     expect(patch?.moment).toBe("morning");
+    expect(patch?.all_day).toBe(1);
   });
 
   it("mappe une récurrence simple et ignore une récurrence complexe", () => {
@@ -162,7 +172,26 @@ describe("entryToIcal → parseIcalEvent → icalToEntry (round-trip)", () => {
       category: "goal",
       is_recurring: 0,
       recurrence_rule: null,
+      all_day: 0,
     });
+  });
+
+  it("conserve un événement jour entier au round-trip", () => {
+    const entry: ZEntry = {
+      ...baseEntry,
+      text: "Journée libre",
+      date: "2026-12-25",
+      all_day: 1,
+      category: "event",
+    };
+    const ical = entryToIcal(entry, "zatyshok-42@zatyshok");
+    expect(ical).toContain("DTSTART;VALUE=DATE:20261225");
+    expect(ical).toContain("DTEND;VALUE=DATE:20261226");
+    expect(ical).not.toContain("X-ZATYSHOK-MOMENT");
+
+    const parsed = parseIcalEvent(ical);
+    expect(parsed?.isAllDay).toBe(true);
+    expect(icalToEntry(parsed!)?.all_day).toBe(1);
   });
 
   it("conserve la récurrence simple au round-trip", () => {

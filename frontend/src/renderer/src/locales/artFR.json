@@ -201,6 +201,7 @@
     },
     "lblDate": "Date de création :",
     "lblTime": "Heure dorée :",
+    "allDay": "Toute la journée",
     "placeholder": "Esquissez vos pensées ici...",
     "btnCancel": "Abandonner",
     "btnSave": {

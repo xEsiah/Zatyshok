@@ -180,6 +180,7 @@
     },
     "lblDate": "Date:",
     "lblTime": "Time:",
+    "allDay": "All day",
     "placeholder": "Describe your goal or thought...",
     "btnCancel": "Cancel",
     "btnSave": {

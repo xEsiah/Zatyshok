@@ -1,10 +1,12 @@
 import { Moment, isSyncedCategory } from "./constants.js";
 import { ruleToRRULE, rruleToRule } from "./recurrence.js";
 import {
+  addDays,
   dateTimeToDateAndMoment,
   isValidMoment,
   momentToDateTimeRange,
   parseIcalDateTime,
+  toDateString,
 } from "./timeParser.js";
 import { buildIcalEvent, ParsedIcalEvent } from "./appleClient.js";
 
@@ -19,6 +21,7 @@ export interface ZEntry {
   media_url?: string | null;
   is_recurring: number | boolean;
   recurrence_rule: string | null;
+  all_day?: number | boolean;
   updated_at?: string | Date | null;
   [key: string]: unknown;
 }
@@ -31,27 +34,39 @@ export interface ZEntryPatch {
   category: "event" | "goal";
   is_recurring: number;
   recurrence_rule: string | null;
+  all_day: number;
 }
 
 /* ----------------------------- Push ----------------------------- */
 
 /** Zatyshok → ressource d'événement Google Calendar. */
 export const entryToGoogleEvent = (entry: ZEntry): Record<string, unknown> => {
-  const moment = isValidMoment(entry.moment) ? entry.moment : "morning";
-  const { dateTime, endDateTime, timeZone } = momentToDateTimeRange(entry.date, moment);
+  const allDay = Boolean(entry.all_day);
+  const dateStr = toDateString(entry.date);
 
   const event: Record<string, unknown> = {
     summary: entry.text,
-    start: { dateTime, timeZone },
-    end: { dateTime: endDateTime, timeZone },
     extendedProperties: {
-      private: {
-        zatyshokMoment: moment,
-        zatyshokCategory: entry.category,
-      },
+      private: allDay
+        ? { zatyshokAllDay: "1", zatyshokCategory: entry.category }
+        : {
+            zatyshokMoment: isValidMoment(entry.moment) ? entry.moment : "morning",
+            zatyshokCategory: entry.category,
+          },
     },
     status: "confirmed",
   };
+
+  if (allDay) {
+    // Événement jour entier : date seule, fin exclusive (J+1), pas de créneau.
+    event.start = { date: dateStr };
+    event.end = { date: addDays(dateStr, 1) };
+  } else {
+    const moment = isValidMoment(entry.moment) ? entry.moment : "morning";
+    const { dateTime, endDateTime, timeZone } = momentToDateTimeRange(entry.date, moment);
+    event.start = { dateTime, timeZone };
+    event.end = { dateTime: endDateTime, timeZone };
+  }
 
   const rrule = entry.is_recurring ? ruleToRRULE(entry.recurrence_rule) : null;
   if (rrule) event.recurrence = [`RRULE:${rrule}`];
@@ -61,6 +76,21 @@ export const entryToGoogleEvent = (entry: ZEntry): Record<string, unknown> => {
 
 /** Zatyshok → texte iCal (VEVENT flottant, UID stable). */
 export const entryToIcal = (entry: ZEntry, uid: string): string => {
+  const allDay = Boolean(entry.all_day);
+  const dateStr = toDateString(entry.date);
+
+  if (allDay) {
+    return buildIcalEvent({
+      uid,
+      summary: entry.text,
+      dtstart: dateStr.replace(/-/g, ""),
+      dtend: addDays(dateStr, 1).replace(/-/g, ""),
+      allDay: true,
+      category: entry.category,
+      rrule: entry.is_recurring ? ruleToRRULE(entry.recurrence_rule) : null,
+    });
+  }
+
   const moment = isValidMoment(entry.moment) ? entry.moment : "morning";
   const { dateTime, endDateTime } = momentToDateTimeRange(entry.date, moment);
   const local = (iso: string): string => iso.replace(/-/g, "").replace(/:/g, "");
@@ -100,9 +130,11 @@ export const googleEventToEntry = (event: any): ZEntryPatch | null => {
   // Date + moment : all-day ou dateTime (+ propriétés étendues prioritaires).
   let date: string | null = null;
   let moment: Moment = "morning";
+  let allDay = 0;
 
   if (event.start?.date) {
     date = event.start.date;
+    allDay = 1; // pas d'heure → événement jour entier, aucun créneau
   } else if (event.start?.dateTime) {
     const parsed = dateTimeToDateAndMoment(event.start.dateTime, event.start.timeZone);
     if (!parsed) return null;
@@ -127,6 +159,7 @@ export const googleEventToEntry = (event: any): ZEntryPatch | null => {
     category,
     is_recurring: isRecurring,
     recurrence_rule: recurrenceRule,
+    all_day: allDay,
   };
 };
 
@@ -161,5 +194,6 @@ export const icalToEntry = (parsed: ParsedIcalEvent): ZEntryPatch | null => {
     category,
     is_recurring: isRecurring,
     recurrence_rule: recurrenceRule,
+    all_day: parsed.isAllDay ? 1 : 0,
   };
 };

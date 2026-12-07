@@ -13,7 +13,7 @@ un changement entrant d'un fournisseur est répercuté vers l'autre.
 | Périmètre | Seules les catégories `event` et `goal` sont synchronisées |
 | Import initial | Google/Apple → Zatyshok : uniquement les événements **à partir d'aujourd'hui** |
 | Apple | CalDAV 2-sens direct (iCloud + mot de passe spécifique d'app) |
-| Format des événements | Vrais événements **horaires** (heure dérivée du moment), pas de all-day |
+| Format des événements | Horaires (heure dérivée du moment) ou **jour entier** (`all_day`, date seule) |
 | Round-trip exact | Parser bidirectionnel temps ↔ moment + propriétés étendues |
 | Moteur | **Pipeline ETL** (extract → transform → load) |
 
@@ -44,7 +44,8 @@ Google/Apple natif). Le fuseau cible est `CALENDAR_TIMEZONE` (défaut
 Cas limites du parser (documentés) :
 - Événements **multi-jours** : seule la date de début est prise, moment dérivé
   de l'heure de début + log d'avertissement.
-- `all-day` externe : date conservée, moment = `morning` par défaut.
+- `all-day` externe : importé avec `all_day = 1` (date conservée, aucun
+  créneau horaire) ; exporté en date seule (`DTSTART;VALUE=DATE` / `start.date`).
 - Récurrences complexes non mappables (INTERVAL, COUNT, UNTIL, BYDAY, etc.) :
   l'événement est **ignoré par la synchro** (jamais importé, jamais poussé)
   pour préserver l'intégrité des mappings 1:1 — limitation v1.
@@ -204,6 +205,6 @@ CALENDAR_TIMEZONE=      # fuseau de mapping moment ↔ heure (défaut Europe/Par
 
 - iCloud : pas de temps réel (polling 5 min) ; mot de passe spécifique requis.
 - Récurrences complexes : ignorées des deux côtés (intégrité des mappings 1:1).
-- Événements multi-jours : réduits au premier jour avec avertissement.
+- Événements multi-jours : réduits au premier jour avec avertissement (sauf jour entier, conservé sans créneau).
 - Les notes (texte/audio) ne sont jamais synchronisées.
 - Conflits : last-write-wins (comparaison `updated_at` / etag).

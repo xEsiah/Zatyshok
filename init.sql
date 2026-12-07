@@ -138,6 +138,7 @@ CREATE TABLE IF NOT EXISTS `calendar_entries` (
   `category` enum('note','goal','event') DEFAULT 'note',
   `entry_type` enum('text','audio') DEFAULT 'text',
   `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `all_day` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `fk_calendar_user_rel` (`user_id`),
   CONSTRAINT `fk_calendar_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
