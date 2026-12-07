@@ -309,7 +309,7 @@ router.get("/calendars", auth, async (req: Request, res: Response) => {
     const [rows]: any = await db.query("SELECT * FROM users WHERE id = ?", [req.user.id]);
     const user = rows[0];
     if (!user.google_refresh_token) {
-      return res.status(403).json({ error: "Google non lié" });
+      return res.status(400).json({ error: "Google non lié" });
     }
     const calendars = await googleListCalendars(user);
     res.json(
@@ -335,7 +335,7 @@ router.post("/select-calendar", auth, async (req: Request, res: Response) => {
     const [rows]: any = await db.query("SELECT * FROM users WHERE id = ?", [req.user.id]);
     const user = rows[0];
     if (!user.google_refresh_token) {
-      return res.status(403).json({ error: "Google non lié" });
+      return res.status(400).json({ error: "Google non lié" });
     }
 
     const firstLink = !user.google_linked_at;

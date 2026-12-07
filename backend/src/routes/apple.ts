@@ -56,7 +56,9 @@ router.post("/connect", auth, async (req: Request, res: Response) => {
   } catch (err: any) {
     console.error("[APPLE CONNECT]", err);
     const unauthorized = /401|unauthorized|invalid/i.test(String(err.message ?? err));
-    res.status(unauthorized ? 401 : 500).json({
+    // 400 (et non 401/403) : ces codes sont réservés côté client à l'expiration
+    // de session, sinon un mot de passe iCloud invalide déconnecterait l'utilisateur.
+    res.status(unauthorized ? 400 : 500).json({
       error: unauthorized
         ? "Identifiants iCloud invalides. Utilise un mot de passe spécifique d'app (appleid.apple.com)."
         : "Connexion iCloud impossible. Vérifie tes identifiants et ta connexion.",
@@ -69,7 +71,7 @@ router.get("/calendars", auth, async (req: Request, res: Response) => {
     const [rows]: any = await db.query("SELECT * FROM users WHERE id = ?", [req.user.id]);
     const user = rows[0];
     if (!user.apple_username || !user.apple_password_enc) {
-      return res.status(403).json({ error: "Apple non lié" });
+      return res.status(400).json({ error: "Apple non lié" });
     }
     const password = decryptAppleSecret(user.apple_password_enc);
     const calendars = await listAppleCalendars(user.apple_username, password);
@@ -88,7 +90,7 @@ router.post("/select-calendar", auth, async (req: Request, res: Response) => {
     const [rows]: any = await db.query("SELECT * FROM users WHERE id = ?", [req.user.id]);
     const user = rows[0];
     if (!user.apple_username || !user.apple_password_enc) {
-      return res.status(403).json({ error: "Apple non lié" });
+      return res.status(400).json({ error: "Apple non lié" });
     }
 
     await db.execute(
