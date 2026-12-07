@@ -231,6 +231,15 @@ export function Login({ onLoginSuccess }: LoginProps): JSX.Element {
         </form>
 
         <div className="flex flex-col items-center gap-2.5 mt-2.5">
+          {!isForgot && (
+            <button
+              type="button"
+              onClick={() => window.open(api.getGoogleLoginUrl(), '_blank')}
+              className="w-full border-0 rounded-xl px-5 py-3.5 font-semibold cursor-pointer bg-card text-lilas-doux shadow-[4px_4px_8px_var(--shadow-dark),-4px_-4px_8px_var(--shadow-light)] transition-all duration-200 hover:brightness-110 hover:-translate-y-0.5"
+            >
+              <T value={t.login.googleContinue} />
+            </button>
+          )}
           {!isRegister && !isForgot && (
             <p
               onClick={() => setIsForgot(true)}

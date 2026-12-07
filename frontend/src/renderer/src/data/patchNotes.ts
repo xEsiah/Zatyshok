@@ -13,6 +13,36 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '2.4.0',
+    date: '07-12-2026',
+    content: {
+      fr: {
+        title: 'Connexion Google et synchronisation Google Calendar / Apple Calendar',
+        features: [
+          '- Connexion et création de compte avec Google, avec liaison automatique aux comptes existants par adresse email.',
+          '- Synchronisation bidirectionnelle avec Google Calendar : un événement ou un objectif créé dans Zatyshok est ajouté à l\u0027agenda, et inversement.',
+          '- Synchronisation bidirectionnelle avec Apple Calendar (iCloud) grâce à un mot de passe spécifique à l\u0027application, chiffré côté serveur.',
+          '- Nouveaux widgets de connexion dans le tableau de bord, sur le modèle de la météo et de Spotify : choix du calendrier, synchronisation manuelle et état de la connexion.',
+          '- Si un accès est révoqué chez Google ou Apple, le widget l\u0027indique et permet de reconnecter le compte sans perdre les données.',
+          '- Les moments de la journée sont convertis en créneaux horaires (matin 09:00, après-midi 14:00, soir 19:00, nuit 21:00) pour un aller-retour fidèle entre Zatyshok et les agendas.',
+          '- Les notes restent privées : seuls les événements et les objectifs sont synchronisés.'
+        ]
+      },
+      en: {
+        title: 'Google sign-in and Google Calendar / Apple Calendar sync',
+        features: [
+          '- Sign in and create an account with Google, with automatic linking to existing accounts by email address.',
+          '- Two-way sync with Google Calendar: an event or goal created in Zatyshok is added to the calendar, and vice versa.',
+          '- Two-way sync with Apple Calendar (iCloud) using an app-specific password, encrypted server-side.',
+          '- New connection widgets on the dashboard, modeled on weather and Spotify: calendar selection, manual sync and connection status.',
+          '- If access is revoked on Google or Apple, the widget reports it and lets you reconnect without losing data.',
+          '- Times of day are mapped to time slots (morning 09:00, afternoon 14:00, evening 19:00, night 21:00) for a faithful round-trip between Zatyshok and calendars.',
+          '- Notes stay private: only events and goals are synced.'
+        ]
+      }
+    }
+  },
+  {
     version: '2.3.0',
     date: '10-11-2026',
     content: {

@@ -35,7 +35,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push backend image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./backend
           push: true
@@ -61,7 +61,7 @@ jobs:
           cd /srv/apps/zatyshok/Zatyshok
           git pull origin main
           docker login ghcr.io -u "$GHCR_USER" -p "$GHCR_TOKEN"
-          make prod-migrate
-          make prod-pull prod-up
+          make migrate COMPOSE_FILE=docker-compose.prod.yml
+          make pull serve COMPOSE_FILE=docker-compose.prod.yml
           docker rmi zatyshok-backend:latest 2>/dev/null || true
           docker image prune -f

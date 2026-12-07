@@ -14,8 +14,10 @@ sur Gitea, et une page d'administration monitorée sur l'API.
 | MariaDB (`mysql2`) | `backend/src/config/db.ts` |
 | JWT (`jsonwebtoken`) + bcrypt | `backend/src/middlewares/auth.ts` |
 | Nodemailer | `backend/src/routes/auth.ts` |
+| Google OAuth + Calendar (fetch) | `backend/src/routes/google.ts`, `backend/src/services/calendarSync/` |
+| Apple CalDAV (`tsdav`) | `backend/src/routes/apple.ts`, `backend/src/services/calendarSync/` |
 | electron-updater | `frontend/src/main` (auto-update) |
-| cloudflared (tunnel) | `docker-compose.prod.yml` |
+| cloudflared (tunnel) | stack séparé `/srv/apps/tunnel` (réseau `zatyshok-prod_app-network`) |
 
 ## Découpage
 
@@ -23,9 +25,9 @@ sur Gitea, et une page d'administration monitorée sur l'API.
 frontend/src/main/          process Electron (fenêtre, updater, IPC)
 frontend/src/preload/       pont renderer ↔ Electron (seule porte d'accès OS)
 frontend/src/renderer/      React (pages, services/apiClient.ts, locales, contexts)
-backend/src/routes/         métiers : auth, user, calendar, moods, weather, spotify, budget, admin
+backend/src/routes/         métiers : auth, user, calendar, moods, weather, spotify, budget, admin, google, apple
 backend/src/middlewares/    auth (app + JWT + tracking), admin (session cookie admin)
-backend/src/services/       releaseService (monitor Gitea → emails)
+backend/src/services/       releaseService (monitor Gitea → emails), calendarSync (pipeline ETL Google/Apple)
 backend/src/config/         db (pool), emailTemplates.json
 migrations/                 SQL idempotent appliqué par make migrate / deploy.yml
 init.sql                    schéma complet pour une base vierge
@@ -68,23 +70,26 @@ flowchart LR
 
 ## Chaîne de démarrage
 
-**Prod** (`docker-compose.prod.yml`, projet `zatyshok-prod`) :
+Deux composes : `docker-compose.yml` (dev) et `docker-compose.prod.yml`
+(serveur) ; le Makefile expose les mêmes cibles et sélectionne le fichier via
+`COMPOSE_FILE`.
 
 ```mermaid
 flowchart LR
     db[db :3306<br/>127.0.0.1] --> backend[backend :3000]
 ```
 
-- `db` (mariadb:10.11) : healthcheck `mysqladmin ping`, bind mount `../zatyshok-db-data`.
-- `backend` : image buildée (tsc en builder), `node dist/index.js`, `depends_on db healthy`.
+- `db` (mariadb:10.11) : healthcheck `mysqladmin ping`, bind mount
+  `./zatyshok-db-data` (dev) ou `../zatyshok-db-data` (prod).
+- `backend` : build local (`make up/backend`) ou image GHCR (`make pull serve`),
+  `node dist/index.js`, `depends_on db healthy`.
 - Le tunnel Cloudflare est dans un stack indépendant (`/srv/apps/tunnel`) et
   rejoint le réseau externe `zatyshok-prod_app-network`.
-- Déploiement : `deploy.yml` (runner self-hosted) → `git pull` + `make prod-migrate` +
-  `make prod-build` + `make prod-up`.
+- Déploiement : `deploy.yml` (runner self-hosted) → `git pull` + `make migrate`
+  + `make pull serve` avec `COMPOSE_FILE=docker-compose.prod.yml`.
 
-**Dev** (`docker-compose.yml`, projet `zatyshok-dev`) : `db` (`3306:3306`) +
-`backend` (`3000:3000`, build local). Le front tourne hors Docker :
-`make dev-front` (`electron-vite dev`, serveur Vite `5173`).
+**Dev** : `make up` démarre la stack **et** `electron-vite dev` (front hors
+Docker, Vite `5173`) ; `make web` lance le renderer dans le navigateur.
 
 ## Authentification et en-têtes
 
@@ -128,12 +133,39 @@ d'audit — voir [`api.md`](api.md) et [`security.md`](security.md).
   emaille les comptes approuvés quand le minor/major change
   (`system_settings.last_notified_version`).
 
+## Calendriers externes (Google / Apple)
+
+Synchro 2-sens des entrées `event`/`goal` avec Google Calendar (OAuth + API
++ webhook push) et Apple Calendar (CalDAV iCloud, polling 5 min, credentials
+chiffrés AES-256-GCM). Le pipeline ETL vit dans
+`backend/src/services/calendarSync/` (déclenché au boot par `triggers.ts`) et
+les routes OAuth/statut dans `backend/src/routes/{google,apple}.ts`. La
+connexion Google sert aussi de création de compte (« Continuer avec Google »,
+approbation admin conservée, `users.email` rendu UNIQUE). Détails :
+[`calendar-sync.md`](calendar-sync.md).
+
+## Tests
+
+- **Framework** : Vitest, des deux côtés.
+  - Backend : tests unitaires colocalisés `backend/src/**/*.test.ts`
+    (logique pure du pipeline de synchro : `timeParser`, `recurrence`,
+    `transform`, chiffrement/iCal Apple, constantes). `npm test` dans `backend`.
+  - Frontend : `frontend/src/renderer/src/**/*.test.{ts,tsx}` — utilitaires
+    (`data/localized`), services (fetch simulé, `window.api` simulé) et
+    composants (Testing Library + jsdom). `npm test` dans `frontend`.
+- **CI** : `.github/workflows/ci.yml` (push `main` + PR) — backend : tests +
+  build tsc ; frontend : typecheck + tests + lint + build electron-vite.
+- Les fichiers `*.test.ts` et `vitest.config.ts` sont exclus du build tsc
+  backend (`tsconfig.json`).
+
 ## Limites connues
 
 - `npm run dev` backend (`ts-node-dev` + TS 5.9) ne résout pas les imports
-  `./routes/*.js` : utiliser Docker (`make dev-backend`) ou
+  `./routes/*.js` : utiliser Docker (`make backend`) ou
   `npm run build && node dist/index.js` (voir [`workflow.md`](workflow.md)).
-- Pas de framework de test ni de migration versionnée « à l'ancienne » : les
-  migrations sont **idempotentes** (`IF NOT EXISTS`), rejouées à chaque
-  déploiement.
+- Les migrations sont **idempotentes** (`IF NOT EXISTS`), rejouées à chaque
+  déploiement (pas de framework de migration versionnée).
+- Pas de tests d'intégration (routes + MariaDB) ni de couverture : les tests
+  unitaires couvrent la logique pure et les services front ; les routes
+  s'appuient sur le runbook manuel.
 - `docs/` est la référence ; un README de paquet peut décrire un état antérieur.

@@ -13,11 +13,14 @@ import spotifyRoutes from "./routes/spotify.js";
 import budgetRoutes from "./routes/budget.js";
 import userRoutes from "./routes/user.js";
 import adminRoutes from "./routes/admin.js";
+import googleRoutes from "./routes/google.js";
+import appleRoutes from "./routes/apple.js";
 import {
   setupReleaseMonitoring,
   getLatestReleaseInfo,
   checkAndNotifyNewRelease,
 } from "./services/releaseService.js";
+import { startSyncTriggers } from "./services/calendarSync/triggers.js";
 import pool from "./config/db.js";
 
 const app = express();
@@ -69,6 +72,8 @@ app.use("/weather", weatherRoutes);
 app.use("/spotify", spotifyRoutes);
 app.use("/budget", budgetRoutes);
 app.use("/admin", adminRoutes);
+app.use("/google", googleRoutes);
+app.use("/apple", appleRoutes);
 
 const PORT = process.env.PORT || 3000;
 
@@ -109,6 +114,7 @@ app.get("/", async (req, res) => {
 app.listen(PORT, () => {
   console.log(`Serveur started on port: ${PORT}`);
   setupReleaseMonitoring();
+  startSyncTriggers();
 });
 
 // Fermer proprement le pool MySQL lors d'un arrêt ou d'un redéploiement,

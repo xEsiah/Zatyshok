@@ -95,7 +95,9 @@
     },
     "resetBtn": {
       "text": "Execute Override"
-    }
+    },
+    "googleContinue": "Continue with Google",
+    "googlePendingMsg": "Account created! An administrator still needs to approve it."
   },
   "daily": {
     "upcoming": {
@@ -385,6 +387,29 @@
     },
     "micAllow": "Authorize",
     "micDeny": "Block"
+  },
+  "integrations": {
+    "title": "Integrations",
+    "googleSection": "Google Calendar",
+    "appleSection": "Apple Calendar",
+    "statusLinked": "Connected",
+    "statusNotLinked": "Not connected",
+    "connectGoogle": "Connect Google",
+    "connectApple": "Connect iCloud",
+    "disconnect": "Disconnect",
+    "syncNow": "Sync now",
+    "chooseCalendar": "Choose calendar",
+    "lastSync": "Last sync",
+    "never": "Never",
+    "appleId": "Apple ID (email)",
+    "appPassword": "App-specific password",
+    "googleLinkSuccess": "Google Calendar is linked! Choose your calendar below.",
+    "appleLinkSuccess": "iCloud is linked! Choose your calendar below.",
+    "appleHelpTitle": "What's an app-specific password?",
+    "appleHelpText": "Apple doesn't allow direct calendar connections. To link iCloud, generate an app-specific password on your Apple account (Sign-In & Security → App-Specific Passwords). Two-factor authentication must be enabled.",
+    "appleHelpLink": "Open account.apple.com",
+    "authErrorGoogle": "Google access was revoked. Reconnect your account.",
+    "authErrorApple": "Apple access was revoked. Reconnect with a new app-specific password."
   },
   "notif": {
     "title": {

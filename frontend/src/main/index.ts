@@ -23,6 +23,24 @@ let mainWindow: BrowserWindow
 
 const gotTheLock = app.requestSingleInstanceLock()
 
+// macOS : l'app est (ré)ouverte via le protocole zatyshok://
+app.on('open-url', (event, url) => {
+  event.preventDefault()
+  const send = (): void => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('protocol-link', url)
+    }
+  }
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading()) {
+    send()
+  } else {
+    // L'événement peut arriver avant la création de la fenêtre : on attend.
+    pendingProtocolUrl = url
+  }
+})
+
+let pendingProtocolUrl: string | null = null
+
 if (!gotTheLock) {
   app.quit()
 } else {
@@ -84,6 +102,16 @@ function createWindow(): void {
   } else {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
+
+  // Deep-links reçus avant que la fenêtre ne soit prête (open-url macOS,
+  // ou argument de ligne de commande sur Linux/Windows).
+  const forwardPendingLink = (): void => {
+    if (pendingProtocolUrl) {
+      mainWindow.webContents.send('protocol-link', pendingProtocolUrl)
+      pendingProtocolUrl = null
+    }
+  }
+  mainWindow.webContents.on('did-finish-load', forwardPendingLink)
 }
 
 autoUpdater.on('update-available', () => {
@@ -117,6 +145,12 @@ app.whenReady().then(() => {
     }
   } else {
     app.setAsDefaultProtocolClient('zatyshok')
+  }
+
+  // Démarrage à froid via un lien zatyshok:// (Linux/Windows passent l'URL en argument).
+  const coldStartUrl = process.argv.find((arg) => arg.startsWith('zatyshok://'))
+  if (coldStartUrl) {
+    pendingProtocolUrl = coldStartUrl
   }
 
   electronApp.setAppUserModelId('com.zatyshok.app')

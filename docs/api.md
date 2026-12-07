@@ -58,6 +58,28 @@ client les envoie (aucune vérification serveur). Réponses d'erreur : JSON
 | GET/POST | `/budget/categories` | catégories |
 | GET/POST | `/budget/expenses` | transactions |
 
+### App — Google & Apple Calendar (`routes/google.ts`, `routes/apple.ts`)
+
+Voir [`calendar-sync.md`](calendar-sync.md) pour le pipeline ETL.
+
+| Méthode | Chemin | Auth | Détail |
+| --- | --- | --- | --- |
+| GET | `/google/login` | publique | OAuth « connexion / inscription » (depuis le login) |
+| GET | `/google/link` | app | OAuth « lier le calendrier » (depuis le widget dashboard) |
+| GET | `/google/callback` | publique | échange du code → compte créé/lié → deep-link `zatyshok://auth?token=…` |
+| POST | `/google/notifications` | webhook | push Google ; validé par `X-Goog-Channel-ID` + resource |
+| GET | `/google/status` | app | état du lien, dernière synchro, `authError` |
+| GET | `/google/calendars` | app | calendriers du compte (écriture autorisée) |
+| POST | `/google/select-calendar` | app | définit le calendrier + import initial (dès aujourd'hui) + watch |
+| POST | `/google/sync-now` | app | exécute un pull + sweep immédiat |
+| POST | `/google/disconnect` | app | révocation du refresh token + purge des mappings |
+| POST | `/apple/connect` | app | teste iCloud (mot de passe spécifique) + stockage AES-256-GCM |
+| GET | `/apple/calendars` | app | calendriers CalDAV du compte |
+| POST | `/apple/select-calendar` | app | définit le calendrier + import initial |
+| POST | `/apple/sync-now` | app | pull + sweep immédiat |
+| POST | `/apple/disconnect` | app | purge des credentials chiffrés + mappings |
+| GET | `/apple/status` | app | état du lien, dernière synchro, `authError` |
+
 ### Administration — `role` = `is_admin` (`backend/src/routes/admin.ts`)
 
 Authentification distincte de l'app : **cookie `zatyshok_admin`** (JWT httpOnly,
@@ -120,23 +142,26 @@ sequenceDiagram
 ## Modèle de données
 
 `init.sql` = base vierge complète ; `migrations/*.sql` = compléments
-**idempotents** appliqués à chaque déploiement (`make migrate` /
-`make prod-migrate`, bouclé par `deploy.yml`).
+**idempotents** appliqués à chaque déploiement (`make migrate`, avec
+`COMPOSE_FILE=docker-compose.prod.yml` en prod via `deploy.yml`).
 
 | Table | Rôle |
 | --- | --- |
-| `users` | comptes : `role` = thème, `isApproved`, `is_admin`, `app_version`, `last_login_at`, `last_seen_at`, `created_at`, tokens reset/approval, Spotify |
+| `users` | comptes : `role` = thème, `isApproved`, `is_admin`, `app_version`, `last_login_at`, `last_seen_at`, `created_at`, tokens reset/approval, Spotify, Google (OAuth + synchro) et Apple (CalDAV chiffré) |
 | `system_settings` | `last_notified_version` (monitoring releases) |
-| `calendar_entries` | planner (note / goal / event, texte / audio, récurrence) |
+| `calendar_entries` | planner (note / goal / event, texte / audio, récurrence, `updated_at` pour la synchro) |
 | `mood_entries` | humeurs (unique user + date) |
 | `budget_categories`, `transactions` | budget |
 | `login_events` | historique des connexions (IP, version) |
 | `app_updates` | qui a mis à jour, X → Y, quand |
 | `admin_audit` | actions admin (acteur, cible, détail) |
+| `calendar_sync_map` | registre idempotent entrée ↔ événement externe (google/apple) |
+| `oauth_states` | états OAuth éphémères (login / lien calendrier) |
 
 | Migration | Contenu |
 | --- | --- |
 | `migrations/001_admin_monitoring.sql` | colonnes `users` (`created_at`, `last_login_at`, `last_seen_at`, `app_version`, `is_admin`), tables `login_events` / `app_updates` / `admin_audit`, promeut `esiah.dev@gmail.com` en admin |
+| `migrations/003_google_apple_calendar.sql` | colonnes Google/Apple sur `users`, `password` NULLable, `calendar_entries.updated_at`, tables `calendar_sync_map` / `oauth_states`, dédoublonnage + index UNIQUE sur `users.email` |
 
 > Une migration appliquée **ne se modifie jamais** : passer par un nouveau
 > numéro `00N_*.sql`. Les gardes `IF NOT EXISTS` rendent le rejeu sans danger.

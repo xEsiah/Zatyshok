@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, JSX, ReactNode } from 'react'
+import { createContext, useCallback, useContext, useMemo, useState, JSX, ReactNode } from 'react'
 import { Localized } from '../data/localized'
 import { Modal } from './Modal'
 
@@ -25,27 +25,32 @@ export function ModalProvider({ children }: { children: ReactNode }): JSX.Elemen
     type: 'alert'
   })
 
-  const showModal = (options: ModalOptions): void => {
+  // Identités stables : sinon les useEffect qui dépendent de showModal
+  // (chargement de données) se rejouent à chaque ouverture/fermeture du modal,
+  // provoquant une boucle de fetch → modal → fetch quand le backend est down.
+  const showModal = useCallback((options: ModalOptions): void => {
     setConfig(options)
     setIsOpen(true)
-  }
+  }, [])
 
-  const hideModal = (): void => {
+  const hideModal = useCallback((): void => {
     setIsOpen(false)
-  }
+  }, [])
 
-  const handleConfirm = (): void => {
+  const handleConfirm = useCallback((): void => {
     if (config.onConfirm) config.onConfirm()
-    hideModal()
-  }
+    setIsOpen(false)
+  }, [config])
 
-  const handleCancel = (): void => {
+  const handleCancel = useCallback((): void => {
     if (config.onCancel) config.onCancel()
-    hideModal()
-  }
+    setIsOpen(false)
+  }, [config])
+
+  const value = useMemo(() => ({ showModal, hideModal }), [showModal, hideModal])
 
   return (
-    <ModalContext.Provider value={{ showModal, hideModal }}>
+    <ModalContext.Provider value={value}>
       {children}
       <Modal
         isOpen={isOpen}
