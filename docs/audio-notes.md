@@ -107,7 +107,7 @@ Clés ajoutées au bloc `write` dans **les 7** fichiers `locales/*.json` :
 
 ### CSP
 
-`media-src 'self' blob: https://api-zatyshok.esiah.dev http://localhost:3000`
+`media-src 'self' blob: https://zatyshok.esiah.dev http://localhost:3000`
 ajoutée dans `frontend/src/renderer/index.html` (lecture des blobs + fichiers distant).
 
 ## Notes / limitations

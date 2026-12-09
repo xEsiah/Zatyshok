@@ -126,7 +126,7 @@ flowchart LR
 
 - Le tunnel est géré par un stack indépendant (`/srv/apps/tunnel`), pas par ce
   compose. Il rejoint le réseau externe `zatyshok-prod_app-network`.
-- L'ingress (`api-zatyshok.esiah.dev` → `zatyshok-backend:3000`) se configure dans le
+- L'ingress (`zatyshok.esiah.dev` → `zatyshok-backend:3000`) se configure dans le
   dashboard Cloudflare (Zero Trust → Tunnels).
 - `TUNNEL_TOKEN` vit uniquement dans le `.env` du stack tunnel, jamais ici.
 - L'API lit l'IP réelle via `CF-Connecting-IP` (CORS, throttle admin,

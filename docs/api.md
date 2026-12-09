@@ -1,6 +1,6 @@
 # API et modèle de données — Zatyshok
 
-Base : `https://api-zatyshok.esiah.dev` (prod), `http://localhost:3000` (dev).
+Base : `https://zatyshok.esiah.dev` (prod), `http://localhost:3000` (dev).
 Fichiers statiques : `/uploads/*` (avatars, audios, icône).
 
 ## En-têtes
