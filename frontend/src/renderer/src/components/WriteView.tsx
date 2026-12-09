@@ -14,6 +14,7 @@ export function WriteView({ onBack }: { onBack: () => void }): JSX.Element {
   const [category, setCategory] = useState<'goal' | 'event' | 'note'>('goal')
   const [date, setDate] = useState<string>(new Date().toLocaleDateString('en-CA'))
   const [time, setTime] = useState<string>('')
+  const [endTime, setEndTime] = useState<string>('')
   const [allDay, setAllDay] = useState<boolean>(false)
   const [hasDate, setHasDate] = useState<boolean>(true)
   const [isRecurring, setIsRecurring] = useState<boolean>(false)
@@ -141,7 +142,6 @@ export function WriteView({ onBack }: { onBack: () => void }): JSX.Element {
 
   const handleSend = async (): Promise<void> => {
     if (!text.trim()) return
-    const finalText = time && !allDay ? `[${time}] ${text}` : text
 
     let momentValue: 'morning' | 'afternoon' | 'evening' | 'night' = 'morning'
     const hourToCheck = time ? parseInt(time.split(':')[0], 10) : new Date().getHours()
@@ -178,7 +178,7 @@ export function WriteView({ onBack }: { onBack: () => void }): JSX.Element {
 
     try {
       await api.postCalendar({
-        text: finalText,
+        text,
         category,
         date: hasDate ? date : todayStr,
         moment: momentValue,
@@ -186,7 +186,9 @@ export function WriteView({ onBack }: { onBack: () => void }): JSX.Element {
         media_url: mediaUrl,
         is_recurring: isRecurring ? 1 : 0,
         recurrence_rule: isRecurring ? recurrenceRule : null,
-        all_day: allDay ? 1 : 0
+        all_day: allDay ? 1 : 0,
+        start_time: allDay || !time ? null : time,
+        end_time: allDay || !time || !endTime ? null : endTime
       })
       showModal({
         title: t.write.savedTitle,
@@ -253,7 +255,7 @@ export function WriteView({ onBack }: { onBack: () => void }): JSX.Element {
 
         {hasDate && (
           <div className="flex gap-5 w-full items-start">
-            <div className="flex-2 flex flex-col gap-2">
+            <div className="flex-[1.2] flex flex-col gap-2">
               <label className="text-[0.9rem] font-semibold text-lilas-doux pl-1.25">
                 {t.write.lblDate}
               </label>
@@ -264,17 +266,33 @@ export function WriteView({ onBack }: { onBack: () => void }): JSX.Element {
                 className="w-full bg-(--field-bg) border-0 px-3.75 py-3 rounded-xl text-profond shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)] outline-hidden box-border"
               />
             </div>
-            <div className="flex-1 flex flex-col gap-2">
-              <label className="text-[0.9rem] font-semibold text-lilas-doux pl-1.25">
-                {t.write.lblTime}
-              </label>
-              <input
-                type="time"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-                disabled={allDay}
-                className="w-full bg-(--field-bg) border-0 px-3.75 py-3 rounded-xl text-profond shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)] outline-hidden box-border disabled:opacity-40 disabled:cursor-not-allowed"
-              />
+            <div className="flex-[1.8] flex flex-col gap-2">
+              <div className="flex gap-3 w-full">
+                <div className="flex-1 flex flex-col gap-2">
+                  <label className="text-[0.9rem] font-semibold text-lilas-doux pl-1.25">
+                    {t.write.lblTime}
+                  </label>
+                  <input
+                    type="time"
+                    value={time}
+                    onChange={(e) => setTime(e.target.value)}
+                    disabled={allDay}
+                    className="w-full bg-(--field-bg) border-0 px-2 py-3 rounded-xl text-profond shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)] outline-hidden box-border disabled:opacity-40 disabled:cursor-not-allowed"
+                  />
+                </div>
+                <div className="flex-1 flex flex-col gap-2">
+                  <label className="text-[0.9rem] font-semibold text-lilas-doux pl-1.25">
+                    {t.write.lblEndTime}
+                  </label>
+                  <input
+                    type="time"
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                    disabled={allDay}
+                    className="w-full bg-(--field-bg) border-0 px-2 py-3 rounded-xl text-profond shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)] outline-hidden box-border disabled:opacity-40 disabled:cursor-not-allowed"
+                  />
+                </div>
+              </div>
               <label className="flex flex-row items-center justify-center gap-1.5 cursor-pointer text-[0.9rem] font-semibold text-lilas-doux pl-1.25">
                 <input
                   type="checkbox"
@@ -286,7 +304,7 @@ export function WriteView({ onBack }: { onBack: () => void }): JSX.Element {
               </label>
             </div>
 
-            <div className="flex-[1.5] flex flex-col items-start gap-2">
+            <div className="flex-[1.4] flex flex-col items-start gap-2">
               <label className="flex flex-row items-center justify-center gap-1.5 cursor-pointer text-[0.9rem] font-semibold text-lilas-doux pl-1.25">
                 <input
                   type="checkbox"

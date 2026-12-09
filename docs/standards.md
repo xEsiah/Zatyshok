@@ -36,7 +36,11 @@ Conventions appliquées dans ce dépôt (source de vérité : [`../agents.md`](.
 - Erreurs : `res.status(x).json({ error: "..." })`, jamais de détail interne ;
   console avec préfixe `[SECTION]`.
 - Pages HTML servies (landing, approbation, login et dashboard admin) : style
-  Quicksand doux, bilingue FR/EN via `Accept-Language`, données échappées.
+  Quicksand doux, données échappées. La landing est bilingue FR/EN via
+  `?lang=` puis cookie `zatyshok_lang` puis `Accept-Language`, avec un
+  sélecteur FR/EN dans la navigation. Cinq thèmes (palettes reprises du
+  renderer) sont proposés en pastilles, mémorisés dans `zatyshok_theme` et
+  appliqués via `data-theme` sur `<html>`.
 - `dotenv` charge `.env` **à la racine du repo** (relatif à `dist/` ou `src/`),
   sans override des variables déjà présentes dans l'environnement.
 
@@ -77,9 +81,9 @@ Conventions appliquées dans ce dépôt (source de vérité : [`../agents.md`](.
 | Élément | Attendu |
 | --- | --- |
 | Branche | `main` |
-| Remotes | `origin` (GitHub `xEsiah/Zatyshok`, pont de release) + `gitea` (`git.cohaise.dev/Esiah/Zatyshok`) |
+| Remotes | `origin` (GitHub `xEsiah/Zatyshok`) — unique dépôt, releases GitHub uniquement |
 | Commits / pushes | uniquement sur demande explicite (`agents.md`) |
 | `.env` | jamais versionné (`.env.example` uniquement) |
-| Secrets CI | `GITEA_TOKEN` (release), `GH_TOKEN` (`.env.example`) — jamais de tag sans eux |
+| Secrets CI | `GITHUB_TOKEN` intégré (release + auto-PR + GHCR) ; `VITE_API_URL` / `VITE_API_TOKEN` en secrets de build — jamais de tag sans eux |
 | Front | `npm run lint && npm run typecheck && npm test` avant de conclure |
 | Backend | `npx tsc --noEmit && npm test` avant de conclure |

@@ -27,6 +27,7 @@ COPY --chown=node:node package*.json ./
 RUN npm ci --omit=dev
 
 COPY --chown=node:node --from=builder /app/dist ./dist
+COPY --chown=node:node --from=builder /app/public ./public
 
 EXPOSE 3000
 CMD ["node", "dist/index.js"]

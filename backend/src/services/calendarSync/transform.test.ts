@@ -51,6 +51,21 @@ describe("entryToGoogleEvent", () => {
     expect(event.recurrence).toEqual(["RRULE:FREQ=WEEKLY"]);
   });
 
+  it("utilise l'heure réelle quand start_time est renseignée", () => {
+    const event = entryToGoogleEvent({ ...baseEntry, start_time: "07:45" });
+    expect(event.start).toEqual({ dateTime: "2026-12-07T07:45:00", timeZone: "Europe/Paris" });
+    expect(event.end).toEqual({ dateTime: "2026-12-07T08:45:00", timeZone: "Europe/Paris" });
+  });
+
+  it("respecte l'heure de fin explicite, y compris le lendemain", () => {
+    const event = entryToGoogleEvent({ ...baseEntry, start_time: "07:45", end_time: "09:15" });
+    expect(event.start).toEqual({ dateTime: "2026-12-07T07:45:00", timeZone: "Europe/Paris" });
+    expect(event.end).toEqual({ dateTime: "2026-12-07T09:15:00", timeZone: "Europe/Paris" });
+
+    const overnight = entryToGoogleEvent({ ...baseEntry, start_time: "23:00", end_time: "00:30" });
+    expect(overnight.end).toEqual({ dateTime: "2026-12-08T00:30:00", timeZone: "Europe/Paris" });
+  });
+
   it("exporte un jour entier en date seule (sans créneau horaire)", () => {
     const event = entryToGoogleEvent({ ...baseEntry, all_day: 1 });
     expect(event.start).toEqual({ date: "2026-12-07" });
@@ -83,6 +98,24 @@ describe("entryToIcal", () => {
     );
     expect(ical).toContain("RRULE:FREQ=DAILY");
   });
+
+  it("utilise l'heure réelle quand start_time est renseignée", () => {
+    const ical = entryToIcal(
+      { ...baseEntry, start_time: "07:45" },
+      "zatyshok-42@zatyshok",
+    );
+    expect(ical).toContain("DTSTART:20261207T074500");
+    expect(ical).toContain("DTEND:20261207T084500");
+  });
+
+  it("utilise l'heure de fin explicite", () => {
+    const ical = entryToIcal(
+      { ...baseEntry, start_time: "07:45", end_time: "09:15" },
+      "zatyshok-42@zatyshok",
+    );
+    expect(ical).toContain("DTSTART:20261207T074500");
+    expect(ical).toContain("DTEND:20261207T091500");
+  });
 });
 
 /* ------------------------- PULL : externe → Zatyshok ------------------------ */
@@ -102,6 +135,8 @@ describe("googleEventToEntry", () => {
       is_recurring: 0,
       recurrence_rule: null,
       all_day: 0,
+      start_time: "14:00",
+      end_time: "15:00",
     });
   });
 
@@ -124,6 +159,8 @@ describe("googleEventToEntry", () => {
     expect(patch?.date).toBe("2026-12-07");
     expect(patch?.moment).toBe("morning");
     expect(patch?.all_day).toBe(1);
+    expect(patch?.start_time).toBeNull();
+    expect(patch?.end_time).toBeNull();
   });
 
   it("mappe une récurrence simple et ignore une récurrence complexe", () => {
@@ -173,7 +210,41 @@ describe("entryToIcal → parseIcalEvent → icalToEntry (round-trip)", () => {
       is_recurring: 0,
       recurrence_rule: null,
       all_day: 0,
+      start_time: "21:00",
+      end_time: "22:00",
     });
+  });
+
+  it("conserve une heure réelle au round-trip", () => {
+    const entry: ZEntry = {
+      ...baseEntry,
+      text: "Réveil",
+      date: "2026-12-25",
+      moment: "morning",
+      start_time: "07:45",
+      category: "event",
+    };
+    const parsed = parseIcalEvent(entryToIcal(entry, "zatyshok-42@zatyshok"));
+    const patch = icalToEntry(parsed!);
+    expect(patch?.start_time).toBe("07:45");
+    expect(patch?.end_time).toBe("08:45");
+    expect(patch?.moment).toBe("morning");
+  });
+
+  it("conserve une heure de fin explicite au round-trip", () => {
+    const entry: ZEntry = {
+      ...baseEntry,
+      text: "Créneau précis",
+      date: "2026-12-25",
+      moment: "morning",
+      start_time: "07:45",
+      end_time: "09:15",
+      category: "event",
+    };
+    const parsed = parseIcalEvent(entryToIcal(entry, "zatyshok-42@zatyshok"));
+    const patch = icalToEntry(parsed!);
+    expect(patch?.start_time).toBe("07:45");
+    expect(patch?.end_time).toBe("09:15");
   });
 
   it("conserve un événement jour entier au round-trip", () => {

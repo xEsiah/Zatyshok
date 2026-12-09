@@ -3,7 +3,7 @@
 Application desktop « cozy » de gestion du quotidien : Planner (goals / events /
 thoughts), Mood Tracker, Budget, Hub multimédia (Spotify / Météo). Une app
 Electron, une API Node/Express, une base MariaDB, des releases auto-uploadées
-sur Gitea, et une page d'administration monitorée sur l'API.
+sur GitHub, et une page d'administration monitorée sur l'API.
 
 ## Pile
 
@@ -25,10 +25,15 @@ sur Gitea, et une page d'administration monitorée sur l'API.
 frontend/src/main/          process Electron (fenêtre, updater, IPC)
 frontend/src/preload/       pont renderer ↔ Electron (seule porte d'accès OS)
 frontend/src/renderer/      React (pages, services/apiClient.ts, locales, contexts)
-backend/src/routes/         métiers : auth, user, calendar, moods, weather, spotify, budget, admin, google, apple
-backend/src/middlewares/    auth (app + JWT + tracking), admin (session cookie admin)
-backend/src/services/       releaseService (monitor Gitea → emails), calendarSync (pipeline ETL Google/Apple)
+backend/src/index.ts        bootstrap Express (middlewares, montage routeurs, statiques)
+backend/src/pages/          vues HTML server-rendered : landing, pages légales, layout partagé
+backend/src/routes/         API métier : auth, user, calendar, moods, weather, spotify, budget, admin, contact, google, apple
+backend/src/middlewares/    auth (app + JWT + tracking), admin (cookie admin + throttling)
+backend/src/services/       releaseService (GitHub → emails), calendarSync (ETL Google/Apple),
+                            adminSecurity (questions), adminAudit, contact (formulaire)
+backend/src/lib/            utilitaires transverses (clé client/IP)
 backend/src/config/         db (pool), emailTemplates.json
+backend/public/             statiques des pages publiques servis sous /static (icônes)
 migrations/                 SQL idempotent appliqué par make migrate / deploy.yml
 init.sql                    schéma complet pour une base vierge
 docs/                       documentation (source de vérité avec agents.md)
@@ -51,11 +56,10 @@ flowchart LR
         DB[(MariaDB)]
         O[uploads/]
     end
-    subgraph "Gitea (git.cohaise.dev)"
+    subgraph "GitHub (xEsiah/Zatyshok)"
         R[Releases + assets]
-        F[branche update-feed<br/>latest*.yml]
+        F[feed latest*.yml]
     end
-    G[GitHub xEsiah/Zatyshok<br/>release pont]
     M[SMTP]
 
     E -- "X-App-Token + X-App-Version + JWT" --> T --> B
@@ -65,7 +69,6 @@ flowchart LR
     B -- "emails release" --> M
     E -- "electron-updater" --> F
     E --> R
-    G -. "release pont < 2.2.3" .-> E
 ```
 
 ## Chaîne de démarrage
@@ -116,21 +119,21 @@ Le middleware d'auth charge la ligne `users` à chaque requête et la compare à
 `last_seen_at` (throttle 5 min). Le login écrit `last_login_at` + une ligne
 `login_events` (IP lue dans `CF-Connecting-IP`).
 
-La page **`/admin`** (server-rendered, même origine que l'API) expose la vue
-d'ensemble, les comptes, l'historique des MAJ, les connexions et le journal
-d'audit — voir [`api.md`](api.md) et [`security.md`](security.md).
+La page **`/admin`** (server-rendered, même origine que l'API) expose une vue
+d'ensemble, des tableaux par onglet (comptes, MAJ, connexions, audit, système)
+et un graphique par onglet — voir [`admin.md`](admin.md),
+[`api.md`](api.md) et [`security.md`](security.md).
 
 ## Releases et auto-update
 
-- Les tags `vX.Y.Z` déclenchent `release.yml` : build win/mac/linux (GitHub
-  Actions) → release **GitHub (pont)** + release **Gitea** (assets + réécriture
-  des `latest*.yml` vers le CDN Gitea) + commit de feed sur la branche
-  `update-feed`.
-- `app-update.yml` gravé au build pointe (clients ≥ 2.2.3) vers le feed Gitea
-  `.../raw/branch/update-feed` ; les clients ≤ 2.2.2 restent branchés sur
-  l'API GitHub (`xEsiah/Zatyshok`) — d'où la release pont obligatoire.
-- Côté serveur, `releaseService` interroge l'API Gitea toutes les heures et
-  emaille les comptes approuvés quand le minor/major change
+- Les tags `vX.Y.Z` déclenchent `release.yml` : build win/mac/linux sur GitHub
+  Actions, puis `electron-builder --publish always` publie les assets
+  directement sur la **release GitHub** (`GITHUB_TOKEN` intégré). Les fichiers
+  `latest*.yml` générés servent de feed.
+- `electron-builder.yml` configure le provider `github` (`xEsiah/Zatyshok`) :
+  `electron-updater` interroge les releases GitHub.
+- Côté serveur, `releaseService` interroge `api.github.com` toutes les heures
+  et emaille les comptes approuvés quand le minor/major change
   (`system_settings.last_notified_version`).
 
 ## Calendriers externes (Google / Apple)

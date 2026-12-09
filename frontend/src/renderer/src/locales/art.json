@@ -201,6 +201,7 @@
     },
     "lblDate": "Creation date:",
     "lblTime": "Golden Hour:",
+    "lblEndTime": "End:",
     "allDay": "All day",
     "placeholder": "Sketch your thoughts here...",
     "btnCancel": "Abandon",

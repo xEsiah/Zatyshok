@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import auth from "../middlewares/auth.js";
 import db from "../config/db.js";
 import { deleteExternal, pushEntry } from "../services/calendarSync/orchestrator.js";
+import { normalizeTime } from "../services/calendarSync/timeParser.js";
 import multer from "multer";
 import path from "path";
 import fs from "fs/promises";
@@ -113,10 +114,17 @@ router.post("/", auth, async (req: Request, res: Response) => {
     is_recurring = 0,
     recurrence_rule = null,
     all_day = 0,
+    start_time = null,
+    end_time = null,
   } = req.body;
   try {
+    const allDayValue = all_day ? 1 : 0;
+    const startTimeValue = allDayValue ? null : normalizeTime(start_time);
+    const normalizedEnd = allDayValue || !startTimeValue ? null : normalizeTime(end_time);
+    const endTimeValue =
+      normalizedEnd && normalizedEnd !== startTimeValue ? normalizedEnd : null;
     const [result]: any = await db.execute(
-      "INSERT INTO calendar_entries (text, date, moment, category, entry_type, media_url, is_recurring, recurrence_rule, all_day, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO calendar_entries (text, date, moment, category, entry_type, media_url, is_recurring, recurrence_rule, all_day, start_time, end_time, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       [
         text,
         date,
@@ -126,7 +134,9 @@ router.post("/", auth, async (req: Request, res: Response) => {
         media_url,
         is_recurring,
         recurrence_rule,
-        all_day ? 1 : 0,
+        allDayValue,
+        startTimeValue,
+        endTimeValue,
         req.user.id,
       ],
     );
@@ -167,6 +177,8 @@ router.patch("/:id", auth, async (req: Request, res: Response) => {
     is_recurring,
     recurrence_rule,
     all_day,
+    start_time,
+    end_time,
   } = req.body;
   try {
     const [existing]: any = await db.query(
@@ -181,9 +193,23 @@ router.patch("/:id", auth, async (req: Request, res: Response) => {
     const current = existing[0];
     const mediaUrlChanged =
       media_url !== undefined && media_url !== current.media_url;
+    const nextAllDay =
+      all_day !== undefined ? (all_day ? 1 : 0) : current.all_day;
+    const nextStartTime = nextAllDay
+      ? null
+      : start_time !== undefined
+        ? normalizeTime(start_time)
+        : normalizeTime(current.start_time);
+    const rawEndTime = nextAllDay || !nextStartTime
+      ? null
+      : end_time !== undefined
+        ? normalizeTime(end_time)
+        : normalizeTime(current.end_time);
+    const nextEndTime =
+      rawEndTime && rawEndTime !== nextStartTime ? rawEndTime : null;
 
     await db.execute(
-      "UPDATE calendar_entries SET text = ?, date = ?, moment = ?, category = ?, entry_type = ?, media_url = ?, is_recurring = ?, recurrence_rule = ?, all_day = ? WHERE id = ? AND user_id = ?",
+      "UPDATE calendar_entries SET text = ?, date = ?, moment = ?, category = ?, entry_type = ?, media_url = ?, is_recurring = ?, recurrence_rule = ?, all_day = ?, start_time = ?, end_time = ? WHERE id = ? AND user_id = ?",
       [
         text !== undefined ? text : current.text,
         date !== undefined ? date : current.date,
@@ -195,7 +221,9 @@ router.patch("/:id", auth, async (req: Request, res: Response) => {
         recurrence_rule !== undefined
           ? recurrence_rule
           : current.recurrence_rule,
-        all_day !== undefined ? (all_day ? 1 : 0) : current.all_day,
+        nextAllDay,
+        nextStartTime,
+        nextEndTime,
         id,
         req.user.id,
       ],

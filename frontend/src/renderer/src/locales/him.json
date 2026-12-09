@@ -191,6 +191,7 @@
     },
     "lblDate": "Target:",
     "lblTime": "Window:",
+    "lblEndTime": "Until:",
     "allDay": "All day",
     "placeholder": "Enter parameters...",
     "btnCancel": "Abort",

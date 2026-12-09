@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import db from "../config/db.js";
 import { UserPayload } from "../types/index.js";
+import { clientKey } from "../lib/request.js";
 
 const ADMIN_COOKIE = "zatyshok_admin";
 const PENDING_2FA_COOKIE = "zatyshok_admin_2fa";
@@ -12,14 +13,7 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
 
-export const clientKey = (req: Request): string => {
-  return (
-    (req.headers["cf-connecting-ip"] as string) ||
-    req.ip ||
-    req.socket.remoteAddress ||
-    "unknown"
-  );
-};
+export { clientKey };
 
 export const isLoginBlocked = (key: string): boolean => {
   const entry = loginAttempts.get(key);
@@ -63,13 +57,16 @@ const appendCookie = (res: Response, cookie: string): void => {
   res.append("Set-Cookie", cookie);
 };
 
-export const setAdminCookie = (res: Response, token: string): void => {
+const isSecureHost = (res: Response): boolean => {
   const host = (res.req.headers.host || "").split(":")[0];
-  const secure = host !== "localhost" && host !== "127.0.0.1";
+  return host !== "localhost" && host !== "127.0.0.1";
+};
+
+export const setAdminCookie = (res: Response, token: string): void => {
   const maxAge = ADMIN_SESSION_HOURS * 3600;
   appendCookie(
     res,
-    `${ADMIN_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge};${secure ? " Secure;" : ""}`,
+    `${ADMIN_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge};${isSecureHost(res) ? " Secure;" : ""}`,
   );
 };
 
@@ -78,12 +75,10 @@ export const clearAdminCookie = (res: Response): void => {
 };
 
 export const setPending2faCookie = (res: Response, token: string): void => {
-  const host = (res.req.headers.host || "").split(":")[0];
-  const secure = host !== "localhost" && host !== "127.0.0.1";
   const maxAge = PENDING_2FA_MINUTES * 60;
   appendCookie(
     res,
-    `${PENDING_2FA_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge};${secure ? " Secure;" : ""}`,
+    `${PENDING_2FA_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge};${isSecureHost(res) ? " Secure;" : ""}`,
   );
 };
 
@@ -91,15 +86,29 @@ export const clearPending2faCookie = (res: Response): void => {
   appendCookie(res, `${PENDING_2FA_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0;`);
 };
 
-export const getPending2faId = (req: Request): number | null => {
+export interface PendingSecurity {
+  id: number;
+  purpose: "security-setup" | "security-verify";
+  keys: string[];
+}
+
+export const getPendingSecurity = (req: Request): PendingSecurity | null => {
   const token = parseCookies(req)[PENDING_2FA_COOKIE];
   if (!token) return null;
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET as string) as {
       id: number;
       purpose?: string;
+      keys?: string[];
     };
-    return decoded.purpose === "2fa" ? decoded.id : null;
+    if (decoded.purpose !== "security-setup" && decoded.purpose !== "security-verify") {
+      return null;
+    }
+    return {
+      id: decoded.id,
+      purpose: decoded.purpose,
+      keys: Array.isArray(decoded.keys) ? decoded.keys : [],
+    };
   } catch {
     return null;
   }

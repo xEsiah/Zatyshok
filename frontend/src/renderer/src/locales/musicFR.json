@@ -201,6 +201,7 @@
     },
     "lblDate": "Date de sortie :",
     "lblTime": "Heure du show :",
+    "lblEndTime": "Fin :",
     "allDay": "Toute la journée",
     "placeholder": "Enregistre tes idées ici...",
     "btnCancel": "Stop",
