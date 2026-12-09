@@ -6,7 +6,7 @@ export const GOOGLE_CALENDAR_API = "https://www.googleapis.com/calendar/v3";
 
 export const GOOGLE_REDIRECT_URI =
   process.env.GOOGLE_REDIRECT_URI ??
-  "https://zatyshok.esiah.dev/google/callback";
+  "https://api-zatyshok.esiah.dev/google/callback";
 
 export const GOOGLE_SCOPES = [
   "openid",

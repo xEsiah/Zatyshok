@@ -1,7 +1,7 @@
 # Page Admin (Monitoring) — Zatyshok
 
 > Feature doc — tableau de bord d'administration sur
-> `https://zatyshok.esiah.dev/admin`.
+> `https://api-zatyshok.esiah.dev/admin`.
 
 ## Vue d'ensemble
 

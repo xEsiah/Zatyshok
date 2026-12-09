@@ -10,7 +10,7 @@ const spotifyApi = new SpotifyWebApi({
   clientSecret: process.env.SPOTIFY_CLIENT_SECRET,
   redirectUri:
     process.env.SPOTIFY_REDIRECT_URI ??
-    "https://zatyshok.esiah.dev/spotify/callback",
+    "https://api-zatyshok.esiah.dev/spotify/callback",
 });
 
 const spotifyScopes: string[] = [

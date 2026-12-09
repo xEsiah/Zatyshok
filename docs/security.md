@@ -72,7 +72,7 @@ IP lue dans `CF-Connecting-IP` (positionnée par Cloudflare), repli sur
 ### Transport et enveloppe
 
 - CORS : allowlist stricte (`localhost:5173`, `localhost:5174`,
-  `https://zatyshok.esiah.dev`), `allowedHeaders` limités.
+  `https://api-zatyshok.esiah.dev`), `allowedHeaders` limités.
 - SQL : requêtes préparées uniquement (`db.execute` / `db.query` avec
   paramètres), identifiants de table en dur ou échappés en backticks depuis des
   listes fixes.

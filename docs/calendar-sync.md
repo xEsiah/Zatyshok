@@ -215,7 +215,7 @@ triggers.ts       # boucles périodiques (démarrage au boot)
 ```env
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
-GOOGLE_REDIRECT_URI=https://zatyshok.esiah.dev/google/callback
+GOOGLE_REDIRECT_URI=https://api-zatyshok.esiah.dev/google/callback
 APPLE_ENC_KEY=          # clé de chiffrement AES-256-GCM des credentials CalDAV
 CALENDAR_TIMEZONE=      # fuseau de mapping moment ↔ heure (défaut Europe/Paris)
 ```

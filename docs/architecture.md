@@ -51,7 +51,7 @@ flowchart LR
         E[App Electron<br/>renderer React]
     end
     subgraph Serveur["Serveur (home server)"]
-        T[cloudflared<br/>zatyshok.esiah.dev]
+        T[cloudflared<br/>api-zatyshok.esiah.dev]
         B[backend Express :3000]
         DB[(MariaDB)]
         O[uploads/]

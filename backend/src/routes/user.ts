@@ -214,7 +214,7 @@ export const getReleaseEmailTemplate = (
   const msg = theme.msg.replace("{{version}}", version);
 
   const isFrench = role === "artFR" || role === "musicFR";
-  const launchUrl = `${process.env.API_URL || "https://zatyshok.esiah.dev"}/open-app`;
+  const launchUrl = `${process.env.API_URL || "https://api-zatyshok.esiah.dev"}/open-app`;
   const fallbackText = isFrench
     ? `Si le bouton ne fonctionne pas, <a href="${releaseUrl}" style="color: ${theme.color}; text-decoration: underline;">cliquez ici pour voir les notes de version</a>.`
     : `If the button doesn't work, <a href="${releaseUrl}" style="color: ${theme.color}; text-decoration: underline;">click here to see the release notes</a>.`;

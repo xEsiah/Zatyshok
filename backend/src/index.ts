@@ -16,8 +16,6 @@ import adminRoutes from "./routes/admin.js";
 import contactRoutes from "./routes/contact.js";
 import googleRoutes from "./routes/google.js";
 import appleRoutes from "./routes/apple.js";
-import homePage from "./pages/home.js";
-import legalPages from "./pages/legal.js";
 import {
   setupReleaseMonitoring,
   checkAndNotifyNewRelease,
@@ -36,6 +34,7 @@ app.use(
           "http://localhost:3000",
           "http://localhost:5173",
           "http://localhost:5174",
+          "https://api-zatyshok.esiah.dev",
           "https://zatyshok.esiah.dev",
         ].includes(origin)
       ) {
@@ -67,7 +66,6 @@ if (process.env.NODE_ENV !== "production") {
   });
 }
 
-app.use(homePage);
 app.use("/", authRoutes);
 app.use("/", contactRoutes);
 app.use("/user", userRoutes);
@@ -77,7 +75,6 @@ app.use("/weather", weatherRoutes);
 app.use("/spotify", spotifyRoutes);
 app.use("/budget", budgetRoutes);
 app.use("/admin", adminRoutes);
-app.use("/legal", legalPages);
 app.use("/google", googleRoutes);
 app.use("/apple", appleRoutes);
 
