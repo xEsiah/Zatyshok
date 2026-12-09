@@ -10,6 +10,8 @@
 | Minimum client | `X-App-Version` requis, comparaison string `< 1.1.0` → `426` |
 | Session app | JWT HS256 (`JWT_SECRET`), expiration 30 j, portée `{ id }` |
 | Session admin | cookie `zatyshok_admin` : `HttpOnly`, `SameSite=Lax`, `Path=/`, 12 h, `Secure` hors localhost ; `is_admin` **relu en base à chaque requête** |
+| Questions admin | après mot de passe, **2 questions tirées au sort** parmi 10 configurées à la première connexion ; réponses hachées bcrypt (`admin_security_questions`) — remplace le code email 2FA |
+| Portée admin | seuls les comptes `is_admin = 1` (en pratique `esiah.dev@gmail.com`) peuvent se connecter au panneau |
 | Isolation | chaque requête métier filtre par `user_id` en SQL (règle IDOR) |
 
 ### Comptes
@@ -37,8 +39,13 @@
 
 ### Limitation de débit
 
-- **Admin** : throttle en mémoire sur `POST /admin/login` — 10 échecs / 15 min /
+- **Admin** : throttle en mémoire sur `POST /admin/login`,
+  `/admin/security/setup` et `/admin/security/verify` — 10 échecs / 15 min /
   IP (`backend/src/middlewares/admin.ts`), clé = `CF-Connecting-IP` puis `req.ip`.
+- **Contact** : `POST /contact` — 5 envois / 15 min / IP (`backend/src/routes/contact.ts`),
+  validation stricte (longueurs, regex email), honeypot `website` (réponse
+  `{ ok: true }` silencieuse pour ne pas guider les robots), aucune donnée
+  transmise à un tiers.
 - **App** : aucun limiteur sur `POST /login` ni `/register` / `/forgot-password`
   (hors périmètre assumé, voir plus bas).
 - `GET /weather` lit `CF-Connecting-IP` et refuse les IP privées (pas de
@@ -57,7 +64,7 @@ jamais de HTML utilisateur. Logo embarqué (`cid:logo-app`).
 | --- | --- |
 | Connexion app réussie (user, IP, version) | `login_events` |
 | Changement de version détecté (X → Y) | `app_updates` |
-| Actions admin (login, logout, approve, revoke, promote, demote, check-release) | `admin_audit` |
+| Actions admin (setup/verify des questions, login, logout, approve, revoke, promote, demote, check-release, lecture/suppression des contacts) | `admin_audit` |
 
 IP lue dans `CF-Connecting-IP` (positionnée par Cloudflare), repli sur
 `req.socket.remoteAddress`.

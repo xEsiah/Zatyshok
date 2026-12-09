@@ -109,6 +109,21 @@ CREATE TABLE IF NOT EXISTS `admin_2fa_codes` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
+-- zatyshok_db.admin_security_questions definition
+
+CREATE TABLE IF NOT EXISTS `admin_security_questions` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `question_key` varchar(32) NOT NULL,
+  `answer_hash` varchar(255) NOT NULL,
+  `created_at` datetime DEFAULT current_timestamp(),
+  `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_admin_sq_user_question` (`user_id`, `question_key`),
+  CONSTRAINT `fk_admin_sq_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
 -- zatyshok_db.budget_categories definition
 
 CREATE TABLE IF NOT EXISTS `budget_categories` (
@@ -139,6 +154,8 @@ CREATE TABLE IF NOT EXISTS `calendar_entries` (
   `entry_type` enum('text','audio') DEFAULT 'text',
   `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `all_day` tinyint(1) NOT NULL DEFAULT 0,
+  `start_time` varchar(5) DEFAULT NULL,
+  `end_time` varchar(5) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `fk_calendar_user_rel` (`user_id`),
   CONSTRAINT `fk_calendar_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
@@ -210,3 +227,20 @@ CREATE TABLE IF NOT EXISTS `transactions` (
   CONSTRAINT `transactions_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `transactions_ibfk_2` FOREIGN KEY (`category_id`) REFERENCES `budget_categories` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB AUTO_INCREMENT=34 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- zatyshok_db.contact_messages definition
+
+CREATE TABLE IF NOT EXISTS `contact_messages` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(80) NOT NULL,
+  `email` varchar(160) NOT NULL,
+  `subject` varchar(120) DEFAULT NULL,
+  `message` text NOT NULL,
+  `status` enum('new','read') NOT NULL DEFAULT 'new',
+  `ip` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT current_timestamp(),
+  `read_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_contact_status_created` (`status`, `created_at`),
+  KEY `idx_contact_created` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -49,13 +49,14 @@ const getTzOffsetMinutes = (
   return 0;
 };
 
-const formatInTz = (utcMs: number): { date: string; hour: number } => {
+const formatInTz = (utcMs: number): { date: string; hour: number; minute: number } => {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: CALENDAR_TIMEZONE,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
+    minute: "2-digit",
     hour12: false,
   }).formatToParts(new Date(utcMs));
   const map: Record<string, string> = {};
@@ -63,7 +64,27 @@ const formatInTz = (utcMs: number): { date: string; hour: number } => {
   return {
     date: `${map.year}-${map.month}-${map.day}`,
     hour: Number(map.hour === "24" ? "0" : map.hour),
+    minute: Number(map.minute),
   };
+};
+
+const pad2 = (n: number): string => String(n).padStart(2, "0");
+
+/** Heure murale `HH:MM` d'une date UTC dans le fuseau de l'app. */
+export const formatTimeInTz = (utcMs: number): string => {
+  const local = formatInTz(utcMs);
+  return `${pad2(local.hour)}:${pad2(local.minute)}`;
+};
+
+/** Valide une heure `HH:MM` sur 24 h. */
+export const isValidTime = (value: unknown): value is string =>
+  typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+
+/** Normalise une heure reçue de l'API (`09:00`, `09:00:00`, vide…). */
+export const normalizeTime = (value: unknown): string | null => {
+  if (typeof value !== "string") return null;
+  const m = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(value.trim());
+  return m ? `${m[1]}:${m[2]}` : null;
 };
 
 /** Normalise une date (chaîne ISO ou objet Date de mysql2) en `YYYY-MM-DD`. */
@@ -88,8 +109,44 @@ export const momentToDateTimeRange = (
   const endHour = (hour + 1) % 24;
   const endDate = hour + 1 >= 24 ? addDays(dateStr, 1) : dateStr;
   return {
-    dateTime: `${dateStr}T${String(hour).padStart(2, "0")}:00:00`,
-    endDateTime: `${endDate}T${String(endHour).padStart(2, "0")}:00:00`,
+    dateTime: `${dateStr}T${pad2(hour)}:00:00`,
+    endDateTime: `${endDate}T${pad2(endHour)}:00:00`,
+    timeZone: CALENDAR_TIMEZONE,
+  };
+};
+
+/**
+ * Zatyshok → externe : date + heures de début/fin réelles → événement.
+ * Sans heure de fin valide, la durée par défaut est d'une heure. Une fin
+ * antérieure ou égale au début est interprétée comme le lendemain.
+ * Renvoie null si la date ou l'heure de début est invalide (l'appelant
+ * retombe alors sur le créneau du moment).
+ */
+export const timeToDateTimeRange = (
+  date: unknown,
+  startTime: string | null | undefined,
+  endTime?: string | null,
+): { dateTime: string; endDateTime: string; timeZone: string } | null => {
+  const dateStr = toDateString(date);
+  if (!dateStr || !isValidTime(startTime)) return null;
+
+  const startHour = Number(startTime.slice(0, 2));
+  const startMinute = Number(startTime.slice(3, 5));
+  const startTotal = startHour * 60 + startMinute;
+
+  let endTotal = startTotal + 60;
+  if (isValidTime(endTime) && endTime !== startTime) {
+    endTotal = Number(endTime.slice(0, 2)) * 60 + Number(endTime.slice(3, 5));
+    if (endTotal <= startTotal) endTotal += 1440;
+  }
+
+  const dayOffset = Math.floor(endTotal / 1440);
+  const endHour = Math.floor((endTotal % 1440) / 60);
+  const endMinute = endTotal % 60;
+
+  return {
+    dateTime: `${dateStr}T${pad2(startHour)}:${pad2(startMinute)}:00`,
+    endDateTime: `${addDays(dateStr, dayOffset)}T${pad2(endHour)}:${pad2(endMinute)}:00`,
     timeZone: CALENDAR_TIMEZONE,
   };
 };
@@ -117,12 +174,12 @@ const parseNaiveDateTime = (
 
 /**
  * Externe → Zatyshok : un dateTime ISO (naïf, offset ou Z) + son fuseau
- * → { date, moment } dans le fuseau de l'app.
+ * → { date, moment, startTime } dans le fuseau de l'app.
  */
 export const dateTimeToDateAndMoment = (
   dateTime: string | null | undefined,
   sourceTimeZone?: string | null,
-): { date: string; moment: Moment } | null => {
+): { date: string; moment: Moment; startTime: string } | null => {
   if (!dateTime) return null;
   const naive = parseNaiveDateTime(dateTime);
   if (!naive) return null;
@@ -142,7 +199,11 @@ export const dateTimeToDateAndMoment = (
   }
 
   const local = formatInTz(utcMs);
-  return { date: local.date, moment: momentFromHour(local.hour) };
+  return {
+    date: local.date,
+    moment: momentFromHour(local.hour),
+    startTime: `${pad2(local.hour)}:${pad2(local.minute)}`,
+  };
 };
 
 /**
@@ -152,7 +213,7 @@ export const dateTimeToDateAndMoment = (
 export const parseIcalDateTime = (
   value: string | undefined | null,
   tzid?: string | null,
-): { date: string; moment: Moment } | null => {
+): { date: string; moment: Moment; startTime: string | null } | null => {
   if (!value) return null;
   const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(value);
   if (!m) return null;
@@ -163,7 +224,7 @@ export const parseIcalDateTime = (
 
   // All-day : date seule, moment par défaut ou propriété étendue (gérée en amont).
   if (!m[4]) {
-    return { date: `${m[1]}-${m[2]}-${m[3]}`, moment: "morning" };
+    return { date: `${m[1]}-${m[2]}-${m[3]}`, moment: "morning", startTime: null };
   }
 
   const h = Number(m[4]);
@@ -180,7 +241,11 @@ export const parseIcalDateTime = (
   }
 
   const local = formatInTz(utcMs);
-  return { date: local.date, moment: momentFromHour(local.hour) };
+  return {
+    date: local.date,
+    moment: momentFromHour(local.hour),
+    startTime: `${pad2(local.hour)}:${pad2(local.minute)}`,
+  };
 };
 
 export const isValidMoment = (value: string | null | undefined): value is Moment =>

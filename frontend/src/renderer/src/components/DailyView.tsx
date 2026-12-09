@@ -13,13 +13,15 @@ export function DailyView(): JSX.Element {
   const [thoughts, setThoughts] = useState<CalendarEntry[]>([])
   const [loading, setLoading] = useState<boolean>(true)
 
-  const [time] = useState<string>('')
   const [editingId, setEditingId] = useState<number | string | null>(null)
   const [editText, setEditText] = useState('')
   const [editCategory, setEditCategory] = useState<'goal' | 'event' | 'note'>('goal')
   const [editDate, setEditDate] = useState('')
   const [editIsRecurring, setEditIsRecurring] = useState(false)
   const [editRecurrenceRule, setEditRecurrenceRule] = useState('daily')
+  const [editTime, setEditTime] = useState('')
+  const [editEndTime, setEditEndTime] = useState('')
+  const [editAllDay, setEditAllDay] = useState(false)
 
   const { showModal } = useModal()
   const { t } = useUser()
@@ -46,7 +48,22 @@ export function DailyView(): JSX.Element {
           if (!e.date) return false
           return normalizeDate(e.date) >= todayStr
         })
-        .sort((a, b) => normalizeDate(a.date).localeCompare(normalizeDate(b.date)))
+        .sort((a, b) => {
+          const byDate = normalizeDate(a.date).localeCompare(normalizeDate(b.date))
+          if (byDate !== 0) return byDate
+
+          // Jour entier d'abord, puis les entrées horaires par heure réelle.
+          const aAllDay = Boolean(a.all_day)
+          const bAllDay = Boolean(b.all_day)
+          if (aAllDay !== bAllDay) return aAllDay ? -1 : 1
+
+          const aTime = a.start_time ?? ''
+          const bTime = b.start_time ?? ''
+          if (aTime && bTime) return aTime.localeCompare(bTime)
+          if (aTime) return -1
+          if (bTime) return 1
+          return 0
+        })
 
       planningData = planningData.filter((entry, index, self) => {
         if (!entry.is_recurring) return true
@@ -128,22 +145,30 @@ export function DailyView(): JSX.Element {
     setEditDate(normalizeDate(entry.date))
     setEditIsRecurring(Boolean(entry.is_recurring))
     setEditRecurrenceRule(entry.recurrence_rule || 'daily')
-  }
-
-  let momentValue: 'morning' | 'afternoon' | 'evening' | 'night' = 'morning'
-  const hourToCheck = time ? parseInt(time.split(':')[0], 10) : new Date().getHours()
-
-  if (hourToCheck >= 12 && hourToCheck < 18) {
-    momentValue = 'afternoon'
-  } else if (hourToCheck >= 18 && hourToCheck < 22) {
-    momentValue = 'evening'
-  } else if (hourToCheck >= 22 || hourToCheck < 5) {
-    momentValue = 'night'
+    setEditTime(entry.start_time ?? '')
+    setEditEndTime(entry.end_time ?? '')
+    setEditAllDay(Boolean(entry.all_day))
   }
 
   const handleSaveEdit = async (): Promise<void> => {
     if (editingId === null) return
     const realId = Number(typeof editingId === 'string' ? editingId.split('-')[0] : editingId)
+    const existing = planning.find((e) => Number(e.id) === realId)
+
+    // Avec une heure, le moment est recalculé depuis celle-ci ; sans heure ni
+    // jour entier, on conserve le moment d'origine de l'entrée.
+    let momentValue: 'morning' | 'afternoon' | 'evening' | 'night' = existing?.moment ?? 'morning'
+    if (editTime) {
+      const hourToCheck = parseInt(editTime.split(':')[0], 10)
+      momentValue = 'morning'
+      if (hourToCheck >= 12 && hourToCheck < 18) {
+        momentValue = 'afternoon'
+      } else if (hourToCheck >= 18 && hourToCheck < 22) {
+        momentValue = 'evening'
+      } else if (hourToCheck >= 22 || hourToCheck < 5) {
+        momentValue = 'night'
+      }
+    }
 
     try {
       await api.updateCalendar(realId, {
@@ -152,7 +177,10 @@ export function DailyView(): JSX.Element {
         category: editCategory,
         moment: momentValue,
         is_recurring: editIsRecurring,
-        recurrence_rule: editIsRecurring ? editRecurrenceRule : null
+        recurrence_rule: editIsRecurring ? editRecurrenceRule : null,
+        all_day: editAllDay ? 1 : 0,
+        start_time: editAllDay || !editTime ? null : editTime,
+        end_time: editAllDay || !editTime || !editEndTime ? null : editEndTime
       })
       setEditingId(null)
       loadData()
@@ -195,18 +223,44 @@ export function DailyView(): JSX.Element {
                   />
                   <div className="flex-1">
                     {editingId === entry.id ? (
-                      <div className="flex flex-row items-center justify-around gap-3 font-bold text-[1.3rem] w-full">
+                      <div className="flex flex-row flex-wrap items-center justify-around gap-3 font-bold text-[1.3rem] w-full">
                         <input
-                          className="h-[4vh] px-2 py-1 border-0 rounded-md bg-(--field-bg) text-profond shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] outline-hidden text-[0.85rem] box-border w-[25%]"
+                          className="h-[4vh] px-2 py-1 border-0 rounded-md bg-(--field-bg) text-profond shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] outline-hidden text-[0.85rem] box-border w-[20%]"
                           value={editText}
                           onChange={(e) => setEditText(e.target.value)}
                         />
                         <input
                           type="date"
-                          className="h-[4vh] px-2 py-1 border-0 rounded-md bg-(--field-bg) text-profond shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] outline-hidden text-[0.85rem] box-border w-[25%]"
+                          className="h-[4vh] px-2 py-1 border-0 rounded-md bg-(--field-bg) text-profond shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] outline-hidden text-[0.85rem] box-border w-[15%]"
                           value={editDate}
                           onChange={(e) => setEditDate(e.target.value)}
                         />
+                        <div className="flex w-[26%] flex-col items-start gap-1">
+                          <div className="flex flex-row gap-2 w-full">
+                            <input
+                              type="time"
+                              className="h-[4vh] w-1/2 px-1 py-1 border-0 rounded-md bg-(--field-bg) text-profond shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] outline-hidden text-[0.8rem] box-border disabled:opacity-40"
+                              value={editTime}
+                              onChange={(e) => setEditTime(e.target.value)}
+                              disabled={editAllDay}
+                            />
+                            <input
+                              type="time"
+                              className="h-[4vh] w-1/2 px-1 py-1 border-0 rounded-md bg-(--field-bg) text-profond shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] outline-hidden text-[0.8rem] box-border disabled:opacity-40"
+                              value={editEndTime}
+                              onChange={(e) => setEditEndTime(e.target.value)}
+                              disabled={editAllDay}
+                            />
+                          </div>
+                          <label className="flex flex-row items-center gap-1.5 text-[0.72rem] cursor-pointer text-left whitespace-nowrap">
+                            <input
+                              type="checkbox"
+                              checked={editAllDay}
+                              onChange={(e) => setEditAllDay(e.target.checked)}
+                            />
+                            {t.write.allDay}
+                          </label>
+                        </div>
                         <Dropdown
                           size="compact"
                           options={[
@@ -223,7 +277,7 @@ export function DailyView(): JSX.Element {
                           value={editCategory}
                           onChange={(v) => setEditCategory(v as 'goal' | 'event' | 'note')}
                         />
-                        <div className="flex w-[20%] flex-col items-start gap-1.5 mt-0">
+                        <div className="flex w-[18%] flex-col items-start gap-1.5 mt-0">
                           <label className="flex flex-row items-center gap-1.5 text-[0.75rem] cursor-pointer text-left whitespace-nowrap">
                             <input
                               type="checkbox"
@@ -249,6 +303,12 @@ export function DailyView(): JSX.Element {
                     ) : (
                       <>
                         <span className="font-semibold [word-break:break-word] leading-[1.3] block w-full">
+                          {!entry.all_day && entry.start_time && (
+                            <span className="inline-block mr-1.5 align-middle rounded-md bg-(--field-bg) px-1.5 py-0.5 text-[0.75rem] font-bold tabular-nums opacity-80">
+                              {entry.start_time}
+                              {entry.end_time ? `–${entry.end_time}` : ''}
+                            </span>
+                          )}
                           {entry.text}
                         </span>
                         {entry.entry_type === 'audio' && entry.media_url && (

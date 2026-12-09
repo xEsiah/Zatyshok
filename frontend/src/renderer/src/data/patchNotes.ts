@@ -13,6 +13,30 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '2.4.2',
+    date: '09-12-2026',
+    content: {
+      fr: {
+        title: 'Heure de fin et créneaux précis',
+        features: [
+          '- Chaque événement ou objectif peut porter une heure de début et une heure de fin précises, synchronisées telles quelles avec Google et Apple.',
+          '- Sans heure de fin, le créneau conserve la durée par défaut d\u0027une heure ; les fins après minuit sont gérées automatiquement.',
+          '- L\u0027heure s\u0027affiche dans le planning (début–fin) et se modifie directement depuis la vue du jour.',
+          '- Les événements « toute la journée » restent des journées entières.'
+        ]
+      },
+      en: {
+        title: 'End time and precise slots',
+        features: [
+          '- Every event or goal can carry an exact start and end time, synced as-is with Google and Apple.',
+          '- Without an end time, the slot keeps its one-hour default; overnight end times are handled automatically.',
+          '- Times show in the planner (start–end) and can be edited right from the day view.',
+          '- All-day events stay whole days.'
+        ]
+      }
+    }
+  },
+  {
     version: '2.4.1',
     date: '07-12-2026',
     content: {
@@ -24,7 +48,7 @@ export const PATCH_NOTES: PatchNote[] = [
           '- Synchronisation bidirectionnelle avec Apple Calendar (iCloud) grâce à un mot de passe spécifique à l\u0027application, chiffré côté serveur.',
           '- Nouveaux widgets de connexion dans le tableau de bord, sur le modèle de la météo et de Spotify : choix du calendrier, synchronisation manuelle et état de la connexion.',
           '- Si un accès est révoqué chez Google ou Apple, le widget l\u0027indique et permet de reconnecter le compte sans perdre les données.',
-          '- Les moments de la journée sont convertis en créneaux horaires (matin 09:00, après-midi 14:00, soir 19:00, nuit 21:00) pour un aller-retour fidèle entre Zatyshok et les agendas.',
+          '- Chaque événement peut porter une heure de début et une heure de fin : elles sont synchronisées telles quelles avec Google et Apple. Sans heure, le moment (matin, après-midi, soir, nuit) fournit un créneau par défaut.',
           '- Les notes restent privées : seuls les événements et les objectifs sont synchronisés.',
           '- Les événements « toute la journée » restent des journées entières (sans créneau horaire) dans Zatyshok, Google et Apple, et peuvent être marqués comme tels à la création.'
         ]
@@ -37,7 +61,7 @@ export const PATCH_NOTES: PatchNote[] = [
           '- Two-way sync with Apple Calendar (iCloud) using an app-specific password, encrypted server-side.',
           '- New connection widgets on the dashboard, modeled on weather and Spotify: calendar selection, manual sync and connection status.',
           '- If access is revoked on Google or Apple, the widget reports it and lets you reconnect without losing data.',
-          '- Times of day are mapped to time slots (morning 09:00, afternoon 14:00, evening 19:00, night 21:00) for a faithful round-trip between Zatyshok and calendars.',
+          '- Every event can carry a start and an end time, synced as-is with Google and Apple. Without one, the moment (morning, afternoon, evening, night) supplies a default slot.',
           '- Notes stay private: only events and goals are synced.',
           '- All-day events stay whole-day (no time slot) in Zatyshok, Google and Apple, and can be marked as such when creating an entry.'
         ]

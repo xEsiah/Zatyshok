@@ -13,14 +13,22 @@ un changement entrant d'un fournisseur est répercuté vers l'autre.
 | Périmètre | Seules les catégories `event` et `goal` sont synchronisées |
 | Import initial | Google/Apple → Zatyshok : uniquement les événements **à partir d'aujourd'hui** |
 | Apple | CalDAV 2-sens direct (iCloud + mot de passe spécifique d'app) |
-| Format des événements | Horaires (heure dérivée du moment) ou **jour entier** (`all_day`, date seule) |
-| Round-trip exact | Parser bidirectionnel temps ↔ moment + propriétés étendues |
+| Format des événements | Heures réelles (`start_time`/`end_time`, `HH:MM`) si renseignées, sinon créneau dérivé du moment ; **jour entier** (`all_day`, date seule) |
+| Round-trip exact | Parser bidirectionnel heure ↔ (`date`, `moment`, `start_time`, `end_time`) + propriétés étendues |
 | Moteur | **Pipeline ETL** (extract → transform → load) |
 
 ## 1. Mapping temps ↔ moment (parser bidirectionnel)
 
-L'entrée Zatyshok n'a qu'une date + un moment (`morning|afternoon|evening|night`).
-Les calendriers externes ont une heure de début/fin. Mapping canonique :
+Une entrée Zatyshok porte une date, un moment (`morning|afternoon|evening|night`),
+une **heure de début optionnelle** `start_time` et une **heure de fin optionnelle**
+`end_time` (`HH:MM`). Les calendriers externes ont une heure de début/fin.
+Règles de conversion :
+
+- **Priorité à `start_time`** quand elle existe : l'événement est poussé à
+  cette heure. S'il a une `end_time`, elle est utilisée telle quelle (une fin
+  antérieure ou égale au début est interprétée comme le lendemain) ; sinon la
+  durée par défaut est d'1 h (passage au lendemain géré pour 23:xx).
+- **Sinon**, le moment fournit le créneau par défaut :
 
 | Moment | Heure poussée (début → fin, durée 1 h) | Fenêtre de reconversion (heure de début) |
 | --- | --- | --- |
@@ -28,6 +36,11 @@ Les calendriers externes ont une heure de début/fin. Mapping canonique :
 | `afternoon` | 14:00 → 15:00 | 12:00 – 16:59 |
 | `evening` | 19:00 → 20:00 | 17:00 – 20:59 |
 | `night` | 21:00 → 22:00 | 21:00 – 04:59 |
+
+À la lecture, le moment reste dérivé de l'heure de début (pour le classement
+dans l'app) **et** les heures réelles sont stockées dans `start_time`/`end_time`.
+Une entrée importée depuis Google/Apple conserve donc son créneau exact, puis
+le repousse tel quel vers l'autre fournisseur.
 
 **Règle de round-trip** : pour qu'une entrée pullée soit strictement identique
 à une entrée créée dans l'app, chaque événement poussé embarque ses métadonnées
@@ -37,8 +50,8 @@ Zatyshok en **propriétés étendues** :
 - Apple/CalDAV : propriétés `X-ZATYSHOK-MOMENT`, `X-ZATYSHOK-CATEGORY` dans le VEVENT.
 
 À la lecture (transform) : **priorité aux propriétés étendues** si présentes
-(round-trip exact), sinon le parser temporel ci-dessus (événements créés dans
-Google/Apple natif). Le fuseau cible est `CALENDAR_TIMEZONE` (défaut
+(round-trip exact du moment), sinon le parser temporel ci-dessus (événements
+créés dans Google/Apple natif). Le fuseau cible est `CALENDAR_TIMEZONE` (défaut
 `Europe/Paris`) ; les conversions tiennent compte de l'heure d'été.
 
 Cas limites du parser (documentés) :
@@ -113,6 +126,12 @@ triggers.ts       # boucles périodiques (démarrage au boot)
 - `users.email` → index `UNIQUE` après dédoublonnage (conserver le compte le
   plus récent, `NULL` sur les doublons — MariaDB autorise plusieurs NULL).
 - `calendar_entries.updated_at` (ON UPDATE) pour la synchro incrémentale.
+- `calendar_entries.all_day` (migration `005`) : événement jour entier, sans créneau.
+- `calendar_entries.start_time` (migration `008`, `HH:MM`) : heure réelle choisie
+  dans l'app ; prioritaire sur le créneau du moment lors de la synchro. Les
+  anciens titres préfixés `[HH:MM]` sont convertis en `start_time` par la migration.
+- `calendar_entries.end_time` (migration `009`, `HH:MM`) : heure de fin réelle ;
+  sans elle, la synchro conserve la durée par défaut d'une heure.
 
 ## 4. Anti-doublon email (compte Google vs inscription email)
 

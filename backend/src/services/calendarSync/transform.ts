@@ -4,8 +4,10 @@ import {
   addDays,
   dateTimeToDateAndMoment,
   isValidMoment,
+  isValidTime,
   momentToDateTimeRange,
   parseIcalDateTime,
+  timeToDateTimeRange,
   toDateString,
 } from "./timeParser.js";
 import { buildIcalEvent, ParsedIcalEvent } from "./appleClient.js";
@@ -22,6 +24,8 @@ export interface ZEntry {
   is_recurring: number | boolean;
   recurrence_rule: string | null;
   all_day?: number | boolean;
+  start_time?: string | null;
+  end_time?: string | null;
   updated_at?: string | Date | null;
   [key: string]: unknown;
 }
@@ -35,6 +39,8 @@ export interface ZEntryPatch {
   is_recurring: number;
   recurrence_rule: string | null;
   all_day: number;
+  start_time: string | null;
+  end_time: string | null;
 }
 
 /* ----------------------------- Push ----------------------------- */
@@ -62,8 +68,12 @@ export const entryToGoogleEvent = (entry: ZEntry): Record<string, unknown> => {
     event.start = { date: dateStr };
     event.end = { date: addDays(dateStr, 1) };
   } else {
+    const range = isValidTime(entry.start_time)
+      ? timeToDateTimeRange(entry.date, entry.start_time, entry.end_time)
+      : null;
     const moment = isValidMoment(entry.moment) ? entry.moment : "morning";
-    const { dateTime, endDateTime, timeZone } = momentToDateTimeRange(entry.date, moment);
+    const { dateTime, endDateTime, timeZone } =
+      range ?? momentToDateTimeRange(entry.date, moment);
     event.start = { dateTime, timeZone };
     event.end = { dateTime: endDateTime, timeZone };
   }
@@ -92,7 +102,10 @@ export const entryToIcal = (entry: ZEntry, uid: string): string => {
   }
 
   const moment = isValidMoment(entry.moment) ? entry.moment : "morning";
-  const { dateTime, endDateTime } = momentToDateTimeRange(entry.date, moment);
+  const range = isValidTime(entry.start_time)
+    ? timeToDateTimeRange(entry.date, entry.start_time, entry.end_time)
+    : null;
+  const { dateTime, endDateTime } = range ?? momentToDateTimeRange(entry.date, moment);
   const local = (iso: string): string => iso.replace(/-/g, "").replace(/:/g, "");
 
   return buildIcalEvent({
@@ -131,6 +144,8 @@ export const googleEventToEntry = (event: any): ZEntryPatch | null => {
   let date: string | null = null;
   let moment: Moment = "morning";
   let allDay = 0;
+  let startTime: string | null = null;
+  let endTime: string | null = null;
 
   if (event.start?.date) {
     date = event.start.date;
@@ -140,6 +155,12 @@ export const googleEventToEntry = (event: any): ZEntryPatch | null => {
     if (!parsed) return null;
     date = parsed.date;
     moment = parsed.moment;
+    startTime = parsed.startTime;
+    endTime =
+      dateTimeToDateAndMoment(
+        event.end?.dateTime,
+        event.end?.timeZone ?? event.start.timeZone,
+      )?.startTime ?? null;
   } else {
     return null;
   }
@@ -160,6 +181,8 @@ export const googleEventToEntry = (event: any): ZEntryPatch | null => {
     is_recurring: isRecurring,
     recurrence_rule: recurrenceRule,
     all_day: allDay,
+    start_time: allDay ? null : startTime,
+    end_time: allDay ? null : endTime,
   };
 };
 
@@ -180,6 +203,11 @@ export const icalToEntry = (parsed: ParsedIcalEvent): ZEntryPatch | null => {
   const parsedDt = parseIcalDateTime(parsed.dtstartValue, parsed.dtstartTzid);
   if (!parsedDt) return null;
 
+  const endTime =
+    parsed.dtendValue && parsed.dtendValue.includes("T")
+      ? (parseIcalDateTime(parsed.dtendValue, parsed.dtstartTzid)?.startTime ?? null)
+      : null;
+
   let moment = parsedDt.moment;
   if (isValidMoment(parsed.zatyshokMoment)) moment = parsed.zatyshokMoment;
 
@@ -195,5 +223,7 @@ export const icalToEntry = (parsed: ParsedIcalEvent): ZEntryPatch | null => {
     is_recurring: isRecurring,
     recurrence_rule: recurrenceRule,
     all_day: parsed.isAllDay ? 1 : 0,
+    start_time: parsed.isAllDay ? null : parsedDt.startTime,
+    end_time: parsed.isAllDay ? null : endTime,
   };
 };

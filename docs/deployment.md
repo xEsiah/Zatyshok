@@ -23,7 +23,7 @@ API sur `http://localhost:3000`, base sur `localhost:3306`.
 | `WEATHER_API_KEY`                                                      | météo                                                               |
 | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` / `SPOTIFY_REDIRECT_URI` | Spotify OAuth                                                       |
 | `VITE_API_URL` / `VITE_API_TOKEN`                                      | build front                                                         |
-| `GH_TOKEN`                                                             | workflows GitHub (`auto-pr`)                                        |
+| `GH_TOKEN`                                                             | publication locale d'une release (`electron-builder`, CI fournit `GITHUB_TOKEN`) |
 
 > Le backend charge `.env` **depuis la racine du repo** (relatif à `dist/` ou
 > `src/`). Les variables déjà présentes dans l'environnement (ex. overrides de
@@ -83,48 +83,44 @@ ni dans le dépôt).
 
 ## Intégration continue / déploiement continu
 
-Le dépôt vit sur **GitHub** (`xEsiah/Zatyshok`) — bridge de release — et sur
-**Gitea** (`git.cohaise.dev/Esiah/Zatyshok`) — source de vérité. Les workflows
-sont dans `.github/workflows/` :
+Le dépôt vit uniquement sur **GitHub** (`xEsiah/Zatyshok`) et n'utilise que
+GitHub Actions. Les workflows sont dans `.github/workflows/` :
 
 ```mermaid
 flowchart LR
     subgraph "release.yml (tag vX.Y.Z)"
-        P[preflight<br/>GITEA_TOKEN requis] --> B[matrix build<br/>win / mac / linux]
-        B --> PR1[release GitHub<br/>pont clients < 2.2.3]
-        B --> PR2[release Gitea<br/>assets + latest*.yml réécrits]
-        PR2 --> F[commit branche update-feed]
+        B[matrix build<br/>win / mac / linux] --> P[release GitHub<br/>assets + latest*.yml]
     end
     subgraph "deploy.yml (push main)"
-        D1[git pull] --> D2["make migrate<br/>COMPOSE_FILE=prod"] --> D3["make pull"] --> D4["make serve<br/>COMPOSE_FILE=prod"]
+        C[build image backend<br/>→ GHCR] --> D1[runner self-hosted<br/>git pull origin main]
+        D1 --> D2["make migrate<br/>COMPOSE_FILE=prod"] --> D3["make pull"] --> D4["make serve<br/>COMPOSE_FILE=prod"]
     end
-    U[Client electron-updater] --> F
+    U[Client electron-updater] --> P
 ```
 
-| Workflow      | Déclencheur                                                                        | Rôle                                                                                                                              |
-| ------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `release.yml` | tag `v*`                                                                           | preflight (`GITEA_TOKEN` **obligatoire**, validé via API Gitea), builds, release pont GitHub + release Gitea + feed `update-feed` |
-| `deploy.yml`  | push `main` (`backend/**`, `migrations/**`, compose, Makefile, workflow) ou manuel | runner self-hosted : `git pull` → migrations puis `make pull serve` sur le compose prod → prune |
-| `auto-pr.yml` | push hors `main`                                                                   | ouverture automatique de PR                                                                                                       |
+| Workflow      | Déclencheur                                                                        | Rôle                                                                                                                       |
+| ------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `release.yml` | tag `v*`                                                                           | build win/mac/linux puis publication des assets sur la release GitHub (`GITHUB_TOKEN`) — le feed `latest*.yml` est inclus |
+| `deploy.yml`  | push `main` (`backend/**`, `migrations/**`, compose, Makefile, workflow) ou manuel | build + push de l'image backend sur GHCR, puis runner self-hosted : `git pull origin main` → migrations → `make pull serve` sur le compose prod → prune |
+| `auto-pr.yml` | push hors `main`                                                                   | ouverture automatique de PR (`GITHUB_TOKEN`)                                                                                |
 
 ### Serveur d'application
 
 - Chemin : `/srv/apps/zatyshok/Zatyshok` (runner self-hosted installé dessus).
-- Le `git pull` de `deploy.yml` utilise le remote **`origin` du serveur** :
-  le pointer vers Gitea (`https://git.cohaise.dev/Esiah/Zatyshok.git`, dépôt
-  public) — le pont GitHub reste en place le temps de la transition des
-  clients ≤ 2.2.2.
+- Le `git pull` de `deploy.yml` utilise le remote **`origin`** du serveur,
+  pointé vers GitHub (`github.com/xEsiah/Zatyshok`).
 - `.env` et Docker sont présents sur le serveur ; aucun secret de base de
   données dans les workflows (le Makefile lit `.env` sur place).
 
 ### Secrets GitHub
 
-| Secret     | Workflow      | Usage           |
-| ---------- | ------------- | --------------- |
-| `GH_TOKEN` | `auto-pr.yml` | API GitHub (PR) |
+| Secret                                   | Workflow          | Usage                                          |
+| ---------------------------------------- | ----------------- | ---------------------------------------------- |
+| `GITHUB_TOKEN`                           | tous              | automatique : release, PR, push GHCR           |
+| `VITE_API_URL` / `VITE_API_TOKEN`        | `release.yml`     | build front (API et jeton applicatif embarqués) |
 
-> Ne jamais taguer sans `GITEA_TOKEN` : le job `preflight` échoue exprès et
-> empêche une release à moitié publiée.
+> Un tag `vX.Y.Z` doit être poussé uniquement quand `VITE_API_URL` et
+> `VITE_API_TOKEN` sont configurés dans les secrets du dépôt.
 
 ## Exposition — Cloudflare Tunnel
 

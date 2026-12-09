@@ -77,12 +77,24 @@ make migrate        # rejoue migrations/*.sql (idempotent)
 
 | Besoin | Fichier |
 | --- | --- |
-| Données affichées (cartes, listes) | `backend/src/routes/admin.ts` (`getOverview`, `getUsers`, `getActivity`) |
-| HTML / styles / libellés FR-EN | `backend/src/routes/admin.ts` (`getDashboardHtml`, `getLoginHtml`) |
+| Données affichées (cartes, listes, graphiques) | `backend/src/routes/admin.ts` (`getOverview`, `getUsers`, `getActivity`) |
+| HTML / styles / libellés FR-EN | `backend/src/pages/admin.ts` (`renderDashboardHtml`, `renderLoginHtml`) |
 | Session, throttle login, cookie | `backend/src/middlewares/admin.ts` |
+| Questions de sécurité (pool, hachage, tirage) | `backend/src/services/adminSecurity.ts` |
+| Messages de contact (lecture, statut, suppression) | `backend/src/services/contact.ts` |
 | Tracking des majs / dernière activité | `backend/src/middlewares/auth.ts` (`trackClientState`) |
 | Connexions enregistrées | `backend/src/routes/auth.ts` (POST `/login`) |
 | Droits d'un compte | colonne `users.is_admin` (migration `001`) |
+
+## Modifier les pages publiques
+
+| Besoin | Fichier |
+| --- | --- |
+| Landing (hero, fonctionnalités, aperçu, contact, liens) | `backend/src/pages/home.ts` |
+| Pages légales (confidentialité, CGU) | `backend/src/pages/legal.ts` |
+| Layout, palette, liens du projet (`SITE`) | `backend/src/pages/layout.ts` |
+| Formulaire de contact (validation + stockage) | `backend/src/routes/contact.ts`, `backend/src/services/contact.ts` |
+| Statiques des pages (`/static`) | `backend/public/` (copié dans l'image Docker) |
 
 ## Où changer quoi
 
@@ -100,13 +112,14 @@ make migrate        # rejoue migrations/*.sql (idempotent)
 
 ## Git
 
-- Branche `main` ; remotes : `origin` (GitHub, pont de release) et `gitea`
-  (`https://git.cohaise.dev/Esiah/Zatyshok.git`).
+- Branche `main` ; remote unique `origin` = GitHub
+  (`github.com/xEsiah/Zatyshok`). L'application n'est publiée que sur GitHub et
+  n'utilise que GitHub Actions.
 - **Aucun commit ni push sans demande explicite** (`agents.md`).
-- Tags = releases : ne jamais taguer sans secret `GITEA_TOKEN` (le preflight
-  de `release.yml` échoue sinon).
-- Push HTTPS Gitea : le cache d'credentials git expire (~15 min) — le push se
-  fait depuis le terminal de l'utilisateur.
+- Tags = releases : un tag `vX.Y.Z` déclenche `release.yml`, qui publie les
+  assets directement sur la release GitHub (`GITHUB_TOKEN` fourni par Actions).
+- Push HTTPS : le cache d'credentials git peut expirer — le push se fait depuis
+  le terminal de l'utilisateur.
 
 ## Pièges connus
 
@@ -122,5 +135,5 @@ make migrate        # rejoue migrations/*.sql (idempotent)
    silence sur les défauts compose (`DB_HOST=db`, etc.).
 5. **Limitation admin** : après 10 échecs de `/admin/login`, 429 pendant
    15 min (mémoire du process — redémarrer le backend pour purger).
-6. **releaseService** : `release: null` sur l'API tant qu'aucune release
-   n'existe sur Gitea (bridage v2.2.3 requis).
+6. **releaseService** : `release: null` sur l'API tant que le dépôt GitHub
+   `xEsiah/Zatyshok` n'expose aucune release publique.

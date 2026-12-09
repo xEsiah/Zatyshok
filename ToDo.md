@@ -1,7 +1,6 @@
 # Things to add
 
 - Make spotify integration fully automatic (purchase spotify for developpers maybe so i dont have to put email of users manually)), add Deezer/Apple music integration
-  Mettre à jour la doc (notamment mentions de Gitea qui n'est plus du tot le dépot officiel de l'app)
 
 Feuille de route mobile (Capacitor)
 Étape 0 — Setup Capacitor (cohabite avec Electron)

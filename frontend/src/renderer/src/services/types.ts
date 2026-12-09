@@ -10,6 +10,8 @@ export interface CalendarEntry {
   is_recurring?: boolean | number
   recurrence_rule?: string | null
   all_day?: boolean | number
+  start_time?: string | null
+  end_time?: string | null
   created_at?: string
 }
 

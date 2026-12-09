@@ -30,7 +30,16 @@ client les envoie (aucune vérification serveur). Réponses d'erreur : JSON
 | POST | `/forgot-password` | code à 6 car. envoyé par email (1 h) |
 | POST | `/reset-password` | code + nouveau mdp (même politique) |
 | GET | `/open-app` | page deep-link `zatyshok://` |
-| GET | `/` | landing + dernière release (cache `releaseService`) |
+| GET | `/` | landing marketing (sections plein écran, rails horizontaux, thèmes, aperçu, liens du projet, formulaire) + dernière release (cache `releaseService`) |
+
+### Publiques — contact (`backend/src/routes/contact.ts`)
+
+| Méthode | Chemin | Détail |
+| --- | --- | --- |
+| POST | `/contact` | formulaire de la landing (nom, email, sujet, message) ; validation stricte, honeypot `website`, `429` après 5 envois / 15 min / IP ; stocke dans `contact_messages` |
+
+Le message atterrit dans l'onglet **Contacts** de l'administration (lecture,
+marquage lu, suppression). Aucun email n'est envoyé par ce formulaire.
 
 ### App — compte (`backend/src/routes/user.ts`)
 
@@ -83,24 +92,31 @@ Voir [`calendar-sync.md`](calendar-sync.md) pour le pipeline ETL.
 ### Administration — `role` = `is_admin` (`backend/src/routes/admin.ts`)
 
 Authentification distincte de l'app : **cookie `zatyshok_admin`** (JWT httpOnly,
-12 h, `SameSite=Lax`, `Secure` hors localhost) posé par `POST /admin/login`
-(identifiants du compte, `bcrypt`, `is_admin = 1` exigé). Le HTML est servi par
-le même serveur : `GET /admin` (redirige vers `/admin/login` sans session).
+12 h, `SameSite=Lax`, `Secure` hors localhost) posé après le mot de passe **et**
+la vérification de 2 questions de sécurité (réservées au compte `is_admin = 1`,
+soit `esiah.dev@gmail.com`). Le HTML est servi par le même serveur : `GET /admin`
+(redirige vers `/admin/login` sans session).
 
 | Méthode | Chemin | Rôle |
 | --- | --- | --- |
-| GET | `/admin` | page de monitoring (server-rendered) |
+| GET | `/admin` | page de monitoring (server-rendered, onglets + graphiques) |
 | GET | `/admin/login` | formulaire de connexion |
-| POST | `/admin/login` | `429` après 10 essais / 15 min / IP |
-| POST | `/admin/logout` | efface le cookie |
-| GET | `/admin/api/overview` | cartes (comptes, actifs 7/30 j, MAJ, releases), versions installées, adoption, uptime, taille + counts des tables |
+| POST | `/admin/login` | mot de passe puis `{ requiresSetup }` (première fois) ou `{ requiresQuestions, questions }` ; `429` après 10 essais / 15 min / IP |
+| POST | `/admin/security/setup` | enregistre les réponses aux 10 questions (hachées bcrypt) |
+| POST | `/admin/security/verify` | vérifie les réponses aux 2 questions tirées au sort |
+| POST | `/admin/logout` | efface les cookies |
+| GET | `/admin/api/overview` | cartes (comptes, actifs 7/30 j, MAJ, releases, contacts lus/non lus), versions installées, adoption, uptime, taille + counts des tables, séries (connexions/MAJ 14 j, actions d'audit) |
 | GET | `/admin/api/users` | comptes : thème, admin, approuvé, version, dernière connexion / activité, inscription |
 | GET | `/admin/api/activity` | 30 dernières connexions (`login_events`), MAJ (`app_updates`), actions admin (`admin_audit`) |
+| GET | `/admin/api/contacts` | messages du formulaire (100 derniers) + counts `total` / `unread` |
+| POST | `/admin/api/contacts/:id/read` | marque un message comme lu |
+| POST | `/admin/api/contacts/read-all` | marque tous les messages non lus |
+| POST | `/admin/api/contacts/:id/delete` | supprime un message |
 | POST | `/admin/api/users/:id/approve` | approuve (remplace le lien email) |
 | POST | `/admin/api/users/:id/revoke` | bloque un compte (jamais soi-même) |
 | POST | `/admin/api/users/:id/admin` | promeut admin |
 | POST | `/admin/api/users/:id/demote` | rétrograde (jamais soi-même) |
-| POST | `/admin/api/check-release` | interroge Gitea (sans emailer), journalisé |
+| POST | `/admin/api/check-release` | interroge GitHub (sans emailer), journalisé |
 
 Chaque action est écrite dans `admin_audit` (acteur, action, cible, IP).
 
@@ -131,6 +147,17 @@ sequenceDiagram
     A-->>C: suite de la route
 ```
 
+## Pages légales publiques
+
+Servies par le backend, sans authentification (liens exploitables depuis les
+stores et le site) :
+
+| Méthode | Chemin | Contenu |
+| --- | --- | --- |
+| GET | `/legal` | redirige vers `/legal/privacy` |
+| GET | `/legal/privacy` | politique de confidentialité (RGPD) |
+| GET | `/legal/terms` | conditions générales d'utilisation |
+
 ## Droits et isolation
 
 - Toutes les requêtes métier vérifient `user_id` en SQL (règle IDOR,
@@ -149,12 +176,14 @@ sequenceDiagram
 | --- | --- |
 | `users` | comptes : `role` = thème, `isApproved`, `is_admin`, `app_version`, `last_login_at`, `last_seen_at`, `created_at`, tokens reset/approval, Spotify, Google (OAuth + synchro) et Apple (CalDAV chiffré) |
 | `system_settings` | `last_notified_version` (monitoring releases) |
-| `calendar_entries` | planner (note / goal / event, texte / audio, récurrence, `updated_at` pour la synchro) |
+| `calendar_entries` | planner (note / goal / event, texte / audio, heures `start_time`/`end_time`, jour entier, récurrence, `updated_at` pour la synchro) |
 | `mood_entries` | humeurs (unique user + date) |
 | `budget_categories`, `transactions` | budget |
 | `login_events` | historique des connexions (IP, version) |
 | `app_updates` | qui a mis à jour, X → Y, quand |
 | `admin_audit` | actions admin (acteur, cible, détail) |
+| `contact_messages` | messages du formulaire public (nom, email, sujet, message, statut `new`/`read`, IP, dates) |
+| `admin_security_questions` | 10 questions + réponses hachées (bcrypt) du compte admin |
 | `calendar_sync_map` | registre idempotent entrée ↔ événement externe (google/apple) |
 | `oauth_states` | états OAuth éphémères (login / lien calendrier) |
 
@@ -162,6 +191,11 @@ sequenceDiagram
 | --- | --- |
 | `migrations/001_admin_monitoring.sql` | colonnes `users` (`created_at`, `last_login_at`, `last_seen_at`, `app_version`, `is_admin`), tables `login_events` / `app_updates` / `admin_audit`, promeut `esiah.dev@gmail.com` en admin |
 | `migrations/003_google_apple_calendar.sql` | colonnes Google/Apple sur `users`, `password` NULLable, `calendar_entries.updated_at`, tables `calendar_sync_map` / `oauth_states`, dédoublonnage + index UNIQUE sur `users.email` |
+| `migrations/005_all_day_events.sql` | `calendar_entries.all_day` (événements jour entier) |
+| `migrations/008_calendar_start_time.sql` | `calendar_entries.start_time` (`HH:MM`) + reprise des anciens titres préfixés `[HH:MM]` |
+| `migrations/009_calendar_end_time.sql` | `calendar_entries.end_time` (`HH:MM`) |
+| `migrations/006_admin_security_questions.sql` | table `admin_security_questions` (10 réponses bcrypt par admin) |
+| `migrations/007_contact_messages.sql` | table `contact_messages` (formulaire public + statut de lecture) |
 
 > Une migration appliquée **ne se modifie jamais** : passer par un nouveau
 > numéro `00N_*.sql`. Les gardes `IF NOT EXISTS` rendent le rejeu sans danger.
