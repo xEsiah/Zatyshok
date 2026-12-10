@@ -1,5 +1,5 @@
 import db from "../config/db.js";
-import { transporter } from "../routes/auth.js";
+import { mailFrom, transporter } from "../routes/auth.js";
 import { getReleaseEmailTemplate } from "../routes/user.js";
 
 const GITHUB_API_URL = `https://api.github.com/repos/xEsiah/Zatyshok/releases/latest`;
@@ -69,7 +69,7 @@ export async function checkAndNotifyNewRelease() {
 
           transporter
             .sendMail({
-              from: `"Zatyshok" <${process.env.SMTP_USER}>`,
+              from: mailFrom(),
               to: user.email,
               subject,
               html,

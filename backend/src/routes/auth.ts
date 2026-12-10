@@ -10,11 +10,21 @@ import path from "path";
 export const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST,
   port: Number(process.env.SMTP_PORT),
+  // Gmail (465) exige le TLS implicite ; un relais STARTTLS (587) non.
+  secure: Number(process.env.SMTP_PORT) === 465,
   auth: {
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
   },
 });
+
+/**
+ * Expéditeur des messages : SMTP_FROM prime, sinon l'identité SMTP.
+ * Attention : les relais Gmail (mot de passe d'application) n'autorisent
+ * que la propre adresse du compte, ou ses alias.
+ */
+export const mailFrom = (): string =>
+  process.env.SMTP_FROM || `"Zatyshok" <${process.env.SMTP_USER}>`;
 
 const router = Router();
 const saltRounds = 10;
@@ -45,7 +55,7 @@ export const sendApprovalEmail = async (
       };
 
   await transporter.sendMail({
-    from: `"Zatyshok" <${process.env.SMTP_USER}>`,
+    from: mailFrom(),
     to: email,
     subject: mailContent.subject,
     html: `
@@ -339,7 +349,7 @@ router.post("/forgot-password", async (req: Request, res: Response) => {
     );
 
     await transporter.sendMail({
-      from: `"Zatyshok" <${process.env.SMTP_USER}>`,
+      from: mailFrom(),
       to: email,
       subject: emailData.subject,
       html: emailData.html,

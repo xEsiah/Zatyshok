@@ -6,7 +6,7 @@ import fs from "fs/promises";
 import { existsSync, readFileSync } from "fs";
 import auth from "../middlewares/auth.js";
 import bcrypt from "bcrypt";
-import { transporter } from "./auth.js";
+import { mailFrom, transporter } from "./auth.js";
 import emailTemplates from "../config/emailTemplates.json";
 
 const router = Router();
@@ -103,7 +103,7 @@ router.patch("/update-info", auth, async (req: Request, res: Response) => {
 
     if (email !== oldEmail) {
       await transporter.sendMail({
-        from: `"Zatyshok" <${process.env.SMTP_USER}>`,
+        from: mailFrom(),
         to: email,
         subject: "Changement d'adresse e-mail",
         text: `Bonjour ${username}, ton adresse e-mail sur Zatyshok a bien été mise à jour.`,
@@ -318,7 +318,7 @@ router.patch("/update-password", auth, async (req: Request, res: Response) => {
     );
     await transporter
       .sendMail({
-        from: `"Zatyshok" <${process.env.SMTP_USER}>`,
+        from: mailFrom(),
         to: req.user.email,
         subject,
         html,
