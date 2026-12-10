@@ -75,6 +75,60 @@ const markProviderError = async (
   ]);
 };
 
+/** Identifiant d'une entrée locale strictement identique (ou null). */
+const findMatchingEntryId = async (userId: number, patch: any): Promise<number | null> => {
+  const [rows]: any = await db.query(
+    `SELECT id FROM calendar_entries
+      WHERE user_id = ? AND text = ? AND date <=> ? AND moment = ?
+        AND category = ? AND is_recurring = ? AND recurrence_rule <=> ?
+        AND all_day = ? AND start_time <=> ? AND end_time <=> ?
+      ORDER BY id LIMIT 1`,
+    [
+      userId,
+      patch.text,
+      patch.date,
+      patch.moment,
+      patch.category,
+      patch.is_recurring,
+      patch.recurrence_rule,
+      patch.all_day,
+      patch.start_time,
+      patch.end_time,
+    ],
+  );
+  return rows.length ? (rows[0].id as number) : null;
+};
+
+/** Relie (ou met à jour) un mapping sans violer l'unicité (zentry_id, provider). */
+const linkMap = async (
+  userId: number,
+  zentryId: number,
+  provider: "google" | "apple",
+  externalId: string,
+  externalHref: string | null,
+  etag: string,
+): Promise<void> => {
+  const [existing]: any = await db.query(
+    "SELECT id FROM calendar_sync_map WHERE zentry_id = ? AND provider = ?",
+    [zentryId, provider],
+  );
+  if (existing.length) {
+    await db.execute(
+      `UPDATE calendar_sync_map
+          SET external_id = ?, external_href = ?, etag = ?, last_synced_at = NOW()
+        WHERE id = ?`,
+      [externalId, externalHref, etag, existing[0].id],
+    );
+  } else {
+    await db.execute(
+      `INSERT INTO calendar_sync_map
+         (user_id, zentry_id, provider, external_id, external_href, etag)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [userId, zentryId, provider, externalId, externalHref, etag],
+    );
+  }
+};
+
 /* ------------------------------------------------------------------ */
 /* PUSH : Zatyshok → fournisseurs                                      */
 /* ------------------------------------------------------------------ */
@@ -463,7 +517,16 @@ const applyGoogleEvent = async (
     return stats;
   }
 
-  // Nouvel événement externe → nouvelle entrée Zatyshok.
+  // Nouvel événement externe : on vérifie d'abord si une entrée identique
+  // existe déjà (re-connexion après purge des mappings) pour la relier au
+  // lieu d'en créer un doublon.
+  const existingId = await findMatchingEntryId(user.id, patch);
+  if (existingId !== null) {
+    await linkMap(user.id, existingId, "google", item.id, null, item.etag ?? "");
+    stats.applied++;
+    return stats;
+  }
+
   const [r]: any = await db.execute(
     "INSERT INTO calendar_entries (user_id, text, date, moment, category, entry_type, is_recurring, recurrence_rule, all_day, start_time, end_time) VALUES (?, ?, ?, ?, ?, 'text', ?, ?, ?, ?, ?)",
     [user.id, patch.text, patch.date, patch.moment, patch.category, patch.is_recurring, patch.recurrence_rule, patch.all_day, patch.start_time, patch.end_time],
@@ -641,6 +704,15 @@ const applyAppleObject = async (
       "UPDATE calendar_sync_map SET etag = ?, external_id = ?, external_href = ?, last_synced_at = NOW() WHERE id = ?",
       [etag, uid, obj.url, maps[0].id],
     );
+    stats.applied++;
+    return stats;
+  }
+
+  // Objet externe inconnu : on relie une entrée identique existante
+  // (re-connexion) au lieu d'en créer un doublon.
+  const existingId = await findMatchingEntryId(user.id, patch);
+  if (existingId !== null) {
+    await linkMap(user.id, existingId, "apple", uid, obj.url, etag);
     stats.applied++;
     return stats;
   }

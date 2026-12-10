@@ -11,6 +11,7 @@ import {
   googleListCalendars,
 } from "../services/calendarSync/googleClient.js";
 import {
+  deduplicateEntriesForUser,
   disconnectGoogle,
   initialGoogleSync,
   providerLastSync,
@@ -346,6 +347,10 @@ router.post("/select-calendar", auth, async (req: Request, res: Response) => {
 
     try {
       await initialGoogleSync(req.user.id);
+      // Nettoie immédiatement les doublons résiduels d'une reconnexion.
+      await deduplicateEntriesForUser(req.user.id).catch((e) =>
+        console.error("[GOOGLE DEDUP]", e),
+      );
     } catch (syncErr) {
       console.error("[GOOGLE INITIAL SYNC]", syncErr);
       return res.status(200).json({
