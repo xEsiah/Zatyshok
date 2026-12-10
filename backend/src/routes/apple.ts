@@ -7,6 +7,7 @@ import {
   listAppleCalendars,
 } from "../services/calendarSync/appleClient.js";
 import {
+  deduplicateEntriesForUser,
   disconnectApple,
   initialAppleSync,
   providerLastSync,
@@ -100,6 +101,9 @@ router.post("/select-calendar", auth, async (req: Request, res: Response) => {
 
     try {
       await initialAppleSync(req.user.id);
+      await deduplicateEntriesForUser(req.user.id).catch((e) =>
+        console.error("[APPLE DEDUP]", e),
+      );
     } catch (syncErr) {
       console.error("[APPLE INITIAL SYNC]", syncErr);
       return res.status(200).json({
