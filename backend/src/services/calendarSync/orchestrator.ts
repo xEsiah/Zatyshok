@@ -245,31 +245,36 @@ const pushApple = async (user: any, entry: ZEntry): Promise<void> => {
 /**
  * Pousse une entrée vers tous les fournisseurs liés. Appelé par les routes
  * CRUD du calendrier (fire-and-forget) et par le sweep de réconciliation.
+ *
+ * Sérialisé par utilisateur : la route CRUD et le sweep périodique peuvent
+ * se chevaucher, et sans verrou chacun verrait « aucun mapping » et créerait
+ * un événement externe de son côté — source des doublons.
  */
-export const pushEntry = async (userId: number, entry: ZEntry): Promise<void> => {
-  if (!isSyncedCategory(entry.category)) return;
-  if (entry.is_recurring && entry.recurrence_rule && !ruleToRRULE(entry.recurrence_rule)) {
-    console.warn(`[SYNC] entrée ${entry.id}: récurrence non mappable, poussée ignorée`);
-    return;
-  }
-  const user = await loadUser(userId);
-  const jobs: Promise<void>[] = [];
-  if (!user.google_auth_error) {
-    jobs.push(
-      pushGoogle(user, entry).catch((err) =>
-        console.error(`[SYNC] push google entry ${entry.id}:`, err),
-      ),
-    );
-  }
-  if (!user.apple_auth_error) {
-    jobs.push(
-      pushApple(user, entry).catch((err) =>
-        console.error(`[SYNC] push apple entry ${entry.id}:`, err),
-      ),
-    );
-  }
-  await Promise.allSettled(jobs);
-};
+export const pushEntry = async (userId: number, entry: ZEntry): Promise<void> =>
+  withLock(userId, async () => {
+    if (!isSyncedCategory(entry.category)) return;
+    if (entry.is_recurring && entry.recurrence_rule && !ruleToRRULE(entry.recurrence_rule)) {
+      console.warn(`[SYNC] entrée ${entry.id}: récurrence non mappable, poussée ignorée`);
+      return;
+    }
+    const user = await loadUser(userId);
+    const jobs: Promise<void>[] = [];
+    if (!user.google_auth_error) {
+      jobs.push(
+        pushGoogle(user, entry).catch((err) =>
+          console.error(`[SYNC] push google entry ${entry.id}:`, err),
+        ),
+      );
+    }
+    if (!user.apple_auth_error) {
+      jobs.push(
+        pushApple(user, entry).catch((err) =>
+          console.error(`[SYNC] push apple entry ${entry.id}:`, err),
+        ),
+      );
+    }
+    await Promise.allSettled(jobs);
+  });
 
 /**
  * Rattrape les entrées jamais poussées ou modifiées depuis le dernier push.
@@ -841,6 +846,78 @@ export const renewWatchChannels = async (): Promise<void> => {
       if (!expiry || expiry < Date.now() + oneDay) {
         await googleSetupWatch(user);
       }
+    });
+  }
+};
+
+/* ------------------------------------------------------------------ */
+/* Dédoublonnage                                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Supprime les doublons exacts d'un utilisateur (même intitulé, date,
+ * moment, catégorie, récurrence et créneaux) : seule la plus ancienne entrée
+ * est conservée, les autres sont retirées ainsi que leurs événements
+ * externes liés (Google/Apple). Filet de sécurité périodique contre toute
+ * course résiduelle ayant déjà produit des doublons.
+ */
+export const deduplicateEntriesForUser = async (userId: number): Promise<number> =>
+  withLock(userId, async () => {
+    const [groups]: any = await db.query(
+      `SELECT text, date, moment, category, is_recurring, recurrence_rule,
+              all_day, start_time, end_time, COUNT(*) AS c
+         FROM calendar_entries
+        WHERE user_id = ? AND category IN ('event','goal')
+        GROUP BY text, date, moment, category, is_recurring, recurrence_rule,
+                 all_day, start_time, end_time
+        HAVING c > 1`,
+      [userId],
+    );
+
+    let removed = 0;
+    for (const group of groups) {
+      const [rows]: any = await db.query(
+        `SELECT id FROM calendar_entries
+          WHERE user_id = ? AND category IN ('event','goal')
+            AND text = ? AND date <=> ? AND moment = ?
+            AND is_recurring = ? AND recurrence_rule <=> ?
+            AND all_day = ? AND start_time <=> ? AND end_time <=> ?
+          ORDER BY id`,
+        [
+          userId,
+          group.text,
+          group.date,
+          group.moment,
+          group.is_recurring,
+          group.recurrence_rule,
+          group.all_day,
+          group.start_time,
+          group.end_time,
+        ],
+      );
+
+      // La plus ancienne (plus petit id) est conservée.
+      for (const dup of rows.slice(1)) {
+        await deleteExternal(userId, dup.id).catch((err) =>
+          console.error(`[SYNC] dedup external ${dup.id}:`, err),
+        );
+        await db.execute("DELETE FROM calendar_entries WHERE id = ? AND user_id = ?", [
+          dup.id,
+          userId,
+        ]);
+        removed++;
+      }
+    }
+    return removed;
+  });
+
+export const deduplicateAll = async (): Promise<void> => {
+  const [rows]: any = await db.query(
+    `SELECT DISTINCT user_id FROM calendar_entries WHERE category IN ('event','goal')`,
+  );
+  for (const row of rows) {
+    await runSafe(`dedup user ${row.user_id}`, async () => {
+      await deduplicateEntriesForUser(row.user_id);
     });
   }
 };
