@@ -1,6 +1,24 @@
 import dotenv from "dotenv";
+import { existsSync } from "node:fs";
 import path from "path";
-dotenv.config({ path: path.resolve(__dirname, "../../.env") });
+
+/**
+ * Charge un fichier .env uniquement s'il existe, en essayant les chemins
+ * des deux contextes d'exécution :
+ *   - dev hôte : backend/dist -> ../../.env (racine du dépôt) ;
+ *   - conteneur Docker : le fichier n'est pas copié, l'environnement vient
+ *     de `env_file` du compose, dotenv ne fait rien (silencieux).
+ */
+const envCandidates = [
+  path.resolve(__dirname, "../../.env"),
+  path.resolve(process.cwd(), ".env"),
+];
+for (const candidate of envCandidates) {
+  if (existsSync(candidate)) {
+    dotenv.config({ path: candidate });
+    break;
+  }
+}
 
 import express from "express";
 import cors from "cors";
