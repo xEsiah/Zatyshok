@@ -61,7 +61,9 @@ const authenticateToken = async (
   if (!token) return res.status(401).json({ error: "Missing session." });
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET as string) as {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET as string, {
+      algorithms: ["HS256"],
+    }) as {
       id: number;
     };
 

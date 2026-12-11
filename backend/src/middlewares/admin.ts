@@ -96,7 +96,9 @@ export const getPendingSecurity = (req: Request): PendingSecurity | null => {
   const token = parseCookies(req)[PENDING_2FA_COOKIE];
   if (!token) return null;
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET as string) as {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET as string, {
+      algorithms: ["HS256"],
+    }) as {
       id: number;
       purpose?: string;
       keys?: string[];
@@ -118,7 +120,9 @@ export const getAdminUser = async (req: Request): Promise<UserPayload | null> =>
   const token = parseCookies(req)[ADMIN_COOKIE];
   if (!token) return null;
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET as string) as {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET as string, {
+      algorithms: ["HS256"],
+    }) as {
       id: number;
       purpose?: string;
     };

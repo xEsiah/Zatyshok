@@ -8,7 +8,7 @@
 | --- | --- |
 | Jeton applicatif | `X-App-Token` comparé à `API_TOKEN` sur chaque route protégée (`401`) |
 | Minimum client | `X-App-Version` requis, comparaison string `< 1.1.0` → `426` |
-| Session app | JWT HS256 (`JWT_SECRET`), expiration 30 j, portée `{ id }` |
+| Session app | JWT HS256 (`JWT_SECRET`), expiration 30 j, portée `{ id }`, algorithme verrouillé `algorithms: ["HS256"]` (app, admin et 2FA) |
 | Session admin | cookie `zatyshok_admin` : `HttpOnly`, `SameSite=Lax`, `Path=/`, 12 h, `Secure` hors localhost ; `is_admin` **relu en base à chaque requête** |
 | Questions admin | après mot de passe, **2 questions tirées au sort** parmi 10 configurées à la première connexion ; réponses hachées bcrypt (`admin_security_questions`) — remplace le code email 2FA |
 | Portée admin | seuls les comptes `is_admin = 1` (en pratique `esiah.dev@gmail.com`) peuvent se connecter au panneau |
