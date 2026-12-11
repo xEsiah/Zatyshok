@@ -75,6 +75,11 @@ export const renderLoginHtml = (fr: boolean): string => {
     #security { text-align: left; }
     #security h2 { color: var(--accent); font-size: 1.15rem; margin: 0 0 4px; }
     #security .qhint { opacity: 0.6; font-size: 0.82rem; margin: 0 0 14px; }
+    @media (max-width: 480px) {
+      body { padding: 12px; }
+      .card { padding: 28px 20px; border-radius: 18px; }
+      h1 { font-size: 1.4rem; }
+    }
   </style>
 </head>
 <body>
@@ -443,6 +448,22 @@ export const renderDashboardHtml = (fr: boolean): string => {
     .modal-meta { padding: 12px 18px; font-size: 0.78rem; color: var(--muted); border-bottom: 1px solid var(--line); line-height: 1.6; }
     .modal-meta strong { color: var(--text); }
     .modal-body { padding: 16px 18px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; line-height: 1.65; }
+    @media (max-width: 760px) {
+      header { flex-wrap: wrap; row-gap: 8px; padding: 10px 12px; }
+      header img, header h1 { order: 0; }
+      header h1 { font-size: 0.95rem; }
+      #status { order: 1; margin-left: auto; font-size: 0.72rem; }
+      .tabs { order: 2; width: 100%; margin: 0; }
+      header .btn { order: 3; flex: 1 1 auto; padding: 8px 10px; font-size: 0.76rem; }
+      .stats { padding: 10px 12px 4px; }
+      .stat { min-width: 112px; padding: 8px 11px; }
+      .stat .value { font-size: 1.1rem; }
+      main.tabbody { padding: 10px 12px 14px; gap: 10px; }
+      .chart { padding: 12px 14px; }
+      .bar-row { grid-template-columns: 108px 1fr 40px; gap: 8px; font-size: 0.74rem; }
+      .modal-head, .modal-meta, .modal-body { padding-left: 14px; padding-right: 14px; }
+      .modal { max-height: 90vh; }
+    }
   </style>
 </head>
 <body>
