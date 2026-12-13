@@ -203,6 +203,7 @@ export const renderDashboardHtml = (fr: boolean): string => {
   const t = fr
     ? {
         title: "Zatyshok · Administration",
+        menu: "Menu",
         logout: "Déconnexion",
         refresh: "Actualiser",
         checkRelease: "Vérifier la release",
@@ -280,6 +281,7 @@ export const renderDashboardHtml = (fr: boolean): string => {
       }
     : {
         title: "Zatyshok · Administration",
+        menu: "Menu",
         logout: "Sign out",
         refresh: "Refresh",
         checkRelease: "Check release",
@@ -382,6 +384,11 @@ export const renderDashboardHtml = (fr: boolean): string => {
     .btn.small { padding: 5px 10px; font-size: 0.74rem; border-radius: 8px; }
     .btn.danger { background: var(--bad); color: #fff; }
     #status { font-size: 0.78rem; color: var(--muted); font-weight: 600; margin-left: auto; white-space: nowrap; }
+    .toolbar-menu { display: flex; align-items: center; gap: 12px; flex: 1 1 auto; min-width: 0; }
+    .header-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+    .menu-btn { display: none; flex: 0 0 auto; flex-direction: column; gap: 4px; width: 38px; height: 38px; align-items: center; justify-content: center; background: var(--card); border: 1px solid #2a2a3e; border-radius: 9px; cursor: pointer; }
+    .menu-btn span { display: block; width: 18px; height: 2px; background: var(--text); border-radius: 2px; }
+    .menu-btn:hover { background: #1c1c2b; }
 
     .tabs { display: flex; align-items: center; gap: 6px; margin: 0 12px; flex: 0 0 auto; }
     .tarrow { border: 1px solid #2a2a3e; background: var(--card); color: var(--text); width: 30px; height: 30px; border-radius: 9px; cursor: pointer; font-size: 1rem; line-height: 1; transition: background 0.2s; }
@@ -450,11 +457,15 @@ export const renderDashboardHtml = (fr: boolean): string => {
     .modal-body { padding: 16px 18px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; line-height: 1.65; }
     @media (max-width: 760px) {
       header { flex-wrap: wrap; row-gap: 8px; padding: 10px 12px; }
-      header img, header h1 { order: 0; }
-      header h1 { font-size: 0.95rem; }
-      #status { order: 1; margin-left: auto; font-size: 0.72rem; }
-      .tabs { order: 2; width: 100%; margin: 0; }
-      header .btn { order: 3; flex: 1 1 auto; padding: 8px 10px; font-size: 0.76rem; }
+      header img { order: 0; }
+      header h1 { order: 0; font-size: 0.95rem; margin-right: auto; }
+      .menu-btn { display: flex; order: 1; }
+      .toolbar-menu { order: 2; flex-basis: 100%; display: none; flex-direction: column; align-items: stretch; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+      header.menu-open .toolbar-menu { display: flex; }
+      .toolbar-menu .tabs { order: 0; margin: 0; }
+      #status { order: 1; margin-left: 0; font-size: 0.72rem; }
+      .header-actions { order: 2; flex-wrap: wrap; gap: 6px; }
+      .header-actions .btn { flex: 1 1 auto; padding: 8px 10px; font-size: 0.76rem; }
       .stats { padding: 10px 12px 4px; }
       .stat { min-width: 112px; padding: 8px 11px; }
       .stat .value { font-size: 1.1rem; }
@@ -470,15 +481,22 @@ export const renderDashboardHtml = (fr: boolean): string => {
   <header>
     <img src="/uploads/icon.png" alt="Zatyshok">
     <h1>${t.title}</h1>
-    <nav class="tabs">
-      <button class="tarrow" id="tabPrev" title="${t.prev}">‹</button>
-      <div class="tablist" id="tablist"></div>
-      <button class="tarrow" id="tabNext" title="${t.next}">›</button>
-    </nav>
-    <span id="status"></span>
-    <button class="btn ghost" id="refreshBtn">${t.refresh}</button>
-    <button class="btn ghost" id="checkReleaseBtn">${t.checkRelease}</button>
-    <button class="btn" id="logoutBtn">${t.logout}</button>
+    <button id="menuBtn" class="menu-btn" type="button" aria-label="${t.menu}" aria-expanded="false" aria-controls="toolbarMenu">
+      <span></span><span></span><span></span>
+    </button>
+    <div id="toolbarMenu" class="toolbar-menu">
+      <nav class="tabs">
+        <button class="tarrow" id="tabPrev" title="${t.prev}">‹</button>
+        <div class="tablist" id="tablist"></div>
+        <button class="tarrow" id="tabNext" title="${t.next}">›</button>
+      </nav>
+      <span id="status"></span>
+      <div class="header-actions">
+        <button class="btn ghost" id="refreshBtn">${t.refresh}</button>
+        <button class="btn ghost" id="checkReleaseBtn">${t.checkRelease}</button>
+        <button class="btn" id="logoutBtn">${t.logout}</button>
+      </div>
+    </div>
   </header>
 
   <div class="stats" id="stats"></div>
@@ -821,6 +839,21 @@ export const renderDashboardHtml = (fr: boolean): string => {
     document.getElementById("checkReleaseBtn").addEventListener("click", function () {
       if (!window.confirm(T.confirmCheck)) return;
       j("/admin/api/check-release", { method: "POST" }).then(load).catch(function () { window.alert(T.errorLoad); });
+    });
+
+    // Menu mobile : le bouton hamburger ouvre/ferme la barre d'outils.
+    var toolbar = document.querySelector("header");
+    document.getElementById("menuBtn").addEventListener("click", function (event) {
+      event.stopPropagation();
+      var open = toolbar.classList.toggle("menu-open");
+      this.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    // Une action dans le menu (onglet ou bouton) le referme.
+    toolbar.querySelector(".toolbar-menu").addEventListener("click", function (event) {
+      if (event.target.closest(".tab, .btn, .tarrow")) {
+        toolbar.classList.remove("menu-open");
+        document.getElementById("menuBtn").setAttribute("aria-expanded", "false");
+      }
     });
 
     renderTabs();
