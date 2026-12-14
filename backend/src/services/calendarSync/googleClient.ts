@@ -151,6 +151,10 @@ export const googleListEvents = async (
     const params = new URLSearchParams();
     params.set("singleEvents", "false");
     params.set("maxResults", "2500");
+    // Indispensable pour la synchro 2-sens : sans `showDeleted`, Google ne
+    // renvoie pas les événements supprimés (`status: "cancelled"`), et la
+    // suppression côté Google Calendar ne se propage jamais vers Zatyshok.
+    params.set("showDeleted", "true");
     if (opts.syncToken) params.set("syncToken", opts.syncToken);
     else if (opts.timeMin) params.set("timeMin", opts.timeMin);
     if (pageToken) params.set("pageToken", pageToken);
